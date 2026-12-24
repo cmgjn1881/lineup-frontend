@@ -58,6 +58,8 @@ export const useFormationManager = ({
       toast.error('저장할 내용이 없습니다. 최소 한 명 이상의 선수를 배치해 주세요.');
       return;
     }
+    // 불러오거나 저장한 포메이션이면 기존 이름을 미리 채워 둡니다.
+    setNewFormationName(currentFormationName || '');
     setIsSaveModalOpen(true);
   };
 
