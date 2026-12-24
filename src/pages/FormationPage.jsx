@@ -1,7 +1,6 @@
 // src/pages/FormationPage.jsx
 
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
 import FootballPitch from '../components/FootballPitch';
 import PlayerIcon from '../components/PlayerIcon';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -23,11 +22,11 @@ import { useFormationManager } from '../hooks/useFormationManager.js';
 import toast from 'react-hot-toast';
 import LoadingOverlay from '../components/common/LoadingOverlay.jsx';
 
-const FormationPage = ({ teamId }) => {
+const FormationPage = ({ team, teamId }) => {
   const { setActions } = useHeaderActions();
-  const location = useLocation();
-  const navigate = useNavigate();
   const api = useApiClient();
+
+  const [referees, setReferees] = useState({ 1: '', 2: '', 3: '', 4: '' });
 
   const {
     formationsByQuarter,
@@ -39,12 +38,14 @@ const FormationPage = ({ teamId }) => {
     handleMouseDown,
     activeSlot,
     handleSlotClick,
+    isDragClick,
     handleAssignPlayer,
     resetFormation,
     isDirty,
     pitchRef,
-    resetIsDirty,
-  } = useFormationDrag();
+    markAsSaved,
+    markAsUnsaved,
+  } = useFormationDrag(referees);
 
   const [teamPlayers, setTeamPlayers] = useState([]);
   const [playersLoading, setPlayersLoading] = useState(true);
@@ -55,7 +56,6 @@ const FormationPage = ({ teamId }) => {
   const [isSharing, setIsSharing] = useState(false);
   const [capturingQuarter, setCapturingQuarter] = useState(null); // << 이 줄을 추가하세요.
 
-  const [referees, setReferees] = useState({ 1: '', 2: '', 3: '', 4: '' });
   // 포메이션 초기화 시 실행될 콜백
   const onResetConfirm = () => {
     resetFormation();
@@ -90,7 +90,8 @@ const FormationPage = ({ teamId }) => {
     isDirty,
     formationsByQuarter,
     loadFormation,
-    resetIsDirty,
+    markAsSaved,
+    markAsUnsaved,
     setConfirmDialog,
     teamPlayers,
     referees,
@@ -151,25 +152,7 @@ const FormationPage = ({ teamId }) => {
     };
   }, [setActions, handleLoad]);
 
-  // Link State에서 팀 정보 추출
-  const stateTeam = location.state?.team;
-  const teamName = stateTeam?.name || `팀 ID ${teamId} (정보 없음)`;
-
-  // 필수 데이터 (팀 이름)가 없는 경우 즉시 오류 메시지 반환
-  if (!stateTeam?.name) {
-    return (
-      <div className="p-4 text-center text-red-600">
-        <h2 className="text-2xl font-bold mb-4">페이지 접근 오류</h2>
-        <p>팀 정보가 전달되지 않았습니다. 팀 상세 페이지를 통해 접근해 주세요.</p>
-        <button
-          onClick={() => navigate('/teams')}
-          className="mt-4 py-2 px-4 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600"
-        >
-          팀 목록으로 이동
-        </button>
-      </div>
-    );
-  }
+  const teamName = team.name;
 
   const handleCloseLoadModal = () => {
     setIsLoadModalOpen(false);
@@ -462,6 +445,9 @@ const FormationPage = ({ teamId }) => {
                   onMouseDown={(e) => handleMouseDown(e, player.id)}
                   onTouchStart={(e) => handleMouseDown(e, player.id)} // 모바일 터치 이벤트 대비
                   onClick={() => {
+                    // 드래그로 위치를 옮긴 직후에는 창을 열지 않습니다.
+                    if (isDragClick()) return;
+
                     if (player.dbPlayerId) {
                       // Case 1: 선수가 할당되어 있음 -> 상세/수정/삭제 모달 띄우기
                       setSelectedPlayerSlot(player);
@@ -528,12 +514,15 @@ const FormationPage = ({ teamId }) => {
             onRemove={handleRemovePlayerFromSlot} // 삭제 로직 연결
             onModify={handleModifyPlayer} // 수정 로직 연결
           />
-          <ShareFormationModal
-            isOpen={isShareModalOpen}
-            onClose={() => setIsShareModalOpen(false)}
-            onSubmit={handleShare}
-            formationsByQuarter={formationsByQuarter}
-          />
+          {/* 열 때마다 새로 마운트하여 이전 쿼터 선택이 남지 않도록 합니다. */}
+          {isShareModalOpen && (
+            <ShareFormationModal
+              isOpen={isShareModalOpen}
+              onClose={() => setIsShareModalOpen(false)}
+              onSubmit={handleShare}
+              formationsByQuarter={formationsByQuarter}
+            />
+          )}
         </div>
       </div>
 
