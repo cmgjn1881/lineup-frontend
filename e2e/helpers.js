@@ -22,6 +22,9 @@ const SAVED_FORMATION = {
   name: '저장된 전술',
   createdAt: '2026-01-01T00:00:00',
   referees: { 1: '김심판' },
+  matchAt: '2026-12-19T23:00:00Z',
+  matchPlace: '탄천 풋살장',
+  opponent: '강남 유나이티드',
   placements: POSITIONS.map(([x, y], i) => ({
     playerId: i + 1,
     playerName: `선수${i + 1}`,
@@ -30,6 +33,32 @@ const SAVED_FORMATION = {
     coordX: x * 10,
     coordY: y * 10,
   })),
+};
+
+// 목록에서는 배치 대신 1쿼터 썸네일과 작성한 쿼터 수를 응답합니다.
+const toListItem = ({ formationId, name, createdAt, matchAt, matchPlace, opponent, placements }) => ({
+  formationId,
+  name,
+  createdAt,
+  matchAt,
+  matchPlace,
+  opponent,
+  thumbnail: placements
+    .filter(({ quarter }) => quarter === 1)
+    .map(({ playerId, coordX, coordY }) => ({ coordX, coordY, backNumber: playerId, position: playerId === 1 ? 'GK' : 'MF' })),
+  filledQuarters: new Set(placements.map(({ quarter }) => quarter)).size,
+});
+
+// 경기 정보: clearMatch면 이번에 보낸 값으로 바꾸고, 아니면 null이 아닌 값만 바꿉니다. 빈 값은 응답에서 빠집니다.
+const applyMatch = (formation, { matchAt, matchPlace, opponent, clearMatch }) => {
+  const { matchAt: oldAt, matchPlace: oldPlace, opponent: oldOpponent, ...rest } = formation;
+  const old = clearMatch ? {} : { matchAt: oldAt, matchPlace: oldPlace, opponent: oldOpponent };
+  const next = {
+    matchAt: matchAt ?? old.matchAt,
+    matchPlace: matchPlace ?? old.matchPlace,
+    opponent: opponent ?? old.opponent,
+  };
+  return { ...rest, ...Object.fromEntries(Object.entries(next).filter(([, value]) => value)) };
 };
 
 // 모든 API 요청을 가짜 응답으로 대체하고, 요청 기록('GET /api/teams' 형태)을 반환합니다.
@@ -67,16 +96,21 @@ export const mockApi = async (page, { teamsFail = false } = {}) => {
       players = players.filter((p) => p.playerId !== playerId);
       return { status: 204 };
     }],
-    ['GET', /^\/api\/formation$/, () => ({ json: formations })],
+    ['GET', /^\/api\/formation$/, () => ({ json: formations.map(toListItem) })],
     ['GET', /^\/api\/formation\/(\d+)$/, ([id]) => ({ json: formations.find((f) => f.formationId === id) })],
     // 저장과 수정은 객체가 아니라 포메이션 ID 숫자만 응답합니다.
     ['POST', /^\/api\/formation$/, (_, body) => {
       const formationId = nextId++;
-      formations = [...formations, { ...body, formationId, createdAt: '2026-02-01T00:00:00Z' }];
+      const { teamId, name, placements, referees } = body;
+      const formation = { teamId, name, placements, referees, formationId, createdAt: '2026-02-01T00:00:00Z' };
+      formations = [...formations, applyMatch(formation, body)];
       return { status: 201, json: formationId };
     }],
     ['PUT', /^\/api\/formation\/(\d+)$/, ([id], body) => {
-      formations = formations.map((f) => (f.formationId === id ? { ...f, ...body } : f));
+      const { name, placements, referees } = body;
+      formations = formations.map((f) =>
+        f.formationId === id ? applyMatch({ ...f, name, placements, referees }, body) : f
+      );
       return { json: id };
     }],
     ['DELETE', /^\/api\/formation\/(\d+)$/, ([id]) => {

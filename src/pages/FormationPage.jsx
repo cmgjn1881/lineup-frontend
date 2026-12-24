@@ -16,6 +16,7 @@ import FormationLoadModal from '../components/FormationLoadModal';
 import PlayerDetailModal from '../components/PlayerDetailModal';
 import ShareFormationModal from '../components/ShareFormationModal.jsx';
 import PlayerQuarterStatusPanel from '../components/PlayerQuarterStatusPanel';
+import { formatMatch } from '../utils/matchInfo';
 import { compareByPosition } from '../utils/positions';
 import { usePageNavigation } from '../hooks/usePageNavigation.js';
 import { useFormationManager } from '../hooks/useFormationManager.js';
@@ -69,6 +70,8 @@ const FormationPage = ({ team, teamId }) => {
     setIsSaveModalOpen,
     newFormationName,
     setNewFormationName,
+    newMatch,
+    setNewMatch,
     isLoadModalOpen,
     setIsLoadModalOpen,
     savedFormations,
@@ -77,6 +80,7 @@ const FormationPage = ({ team, teamId }) => {
     isLoadingFormation,
     isProcessing,
     currentFormationName,
+    currentMatch,
     handleLoad,
     handleSave,
     handleConfirmSave,
@@ -98,6 +102,7 @@ const FormationPage = ({ team, teamId }) => {
   });
 
   const teamName = team.name;
+  const matchSummary = formatMatch(currentMatch);
   const { isSharing, capturingQuarter, shareQuarters } = useFormationShare({
     teamName,
     pitchElement: pitchRef,
@@ -280,6 +285,9 @@ const FormationPage = ({ team, teamId }) => {
           </div>
         </div>
 
+        {/* 저장된 경기 정보 */}
+        {matchSummary && <p className="px-4.5 pb-1 text-label text-ink-2 truncate">{matchSummary}</p>}
+
         {/* 쿼터 선택 UI */}
         <div className="mx-4.5 mt-1 mb-3 p-0.75 grid grid-cols-4 rounded-control bg-surface-1">
           {[1, 2, 3, 4].map((q) => (
@@ -393,6 +401,8 @@ const FormationPage = ({ team, teamId }) => {
             onConfirm={handleConfirmSave} // 저장 로직 연결
             value={newFormationName}
             onChange={(e) => setNewFormationName(e.target.value)}
+            match={newMatch}
+            onMatchChange={setNewMatch}
           />
 
           {/* 선수 상세 정보/수정/삭제 모달 */}

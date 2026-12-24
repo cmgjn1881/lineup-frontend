@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from 'react';
 import toast from 'react-hot-toast';
+import { EMPTY_MATCH, toMatchForm, toMatchPayload } from '../utils/matchInfo';
 
 export const useFormationManager = ({
   api,
@@ -18,11 +19,13 @@ export const useFormationManager = ({
 }) => {
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [newFormationName, setNewFormationName] = useState('');
+  const [newMatch, setNewMatch] = useState(EMPTY_MATCH); // 저장 창에서 입력 중인 경기 정보
   const [isLoadModalOpen, setIsLoadModalOpen] = useState(false);
   const [savedFormations, setSavedFormations] = useState([]);
   const [loadError, setLoadError] = useState(null);
   const [editingFormationId, setEditingFormationId] = useState(null);
   const [currentFormationName, setCurrentFormationName] = useState(null);
+  const [currentMatch, setCurrentMatch] = useState(EMPTY_MATCH); // 저장된 경기 정보
   const [isProcessing, setIsProcessing] = useState(false);
   const [isLoadingFormation, setIsLoadingFormation] = useState(false);
 
@@ -58,8 +61,9 @@ export const useFormationManager = ({
       toast.error('저장할 내용이 없습니다. 최소 한 명 이상의 선수를 배치해 주세요.');
       return;
     }
-    // 불러오거나 저장한 포메이션이면 기존 이름을 미리 채워 둡니다.
+    // 불러오거나 저장한 포메이션이면 기존 이름과 경기 정보를 미리 채워 둡니다.
     setNewFormationName(currentFormationName || '');
+    setNewMatch(currentMatch);
     setIsSaveModalOpen(true);
   };
 
@@ -88,7 +92,13 @@ export const useFormationManager = ({
       }
     }
 
-    const formationSaveData = { teamId, name: newFormationName, placements: placementsData, referees };
+    const formationSaveData = {
+      teamId,
+      name: newFormationName,
+      placements: placementsData,
+      referees,
+      ...toMatchPayload(newMatch),
+    };
 
     try {
       let response;
@@ -101,10 +111,12 @@ export const useFormationManager = ({
         setEditingFormationId(response.data); // 서버는 생성된 ID 숫자만 응답합니다.
       }
       setCurrentFormationName(nameToDisplay);
+      setCurrentMatch(newMatch);
       setNewFormationName('');
       markAsSaved();
     } catch (error) {
-      toast.error('포메이션 처리(저장/수정)에 실패했습니다.');
+      // 개수 제한을 넘으면 서버가 이유를 알려 줍니다.
+      toast.error(error.response?.data?.message || '포메이션 처리(저장/수정)에 실패했습니다.');
       console.error(error);
     } finally {
       setIsProcessing(false);
@@ -150,6 +162,7 @@ export const useFormationManager = ({
 
         setEditingFormationId(formationId);
         setCurrentFormationName(detailedFormation.name);
+        setCurrentMatch(toMatchForm(detailedFormation));
         toast.success(`포메이션 "${detailedFormation.name}"이(가) 경기장에 적용되었습니다.`);
       } catch (error) {
         toast.error('포메이션을 불러오는 데 실패했습니다.');
@@ -179,6 +192,7 @@ export const useFormationManager = ({
 
   const resetFormationName = () => {
     setCurrentFormationName(null);
+    setCurrentMatch(EMPTY_MATCH);
     setEditingFormationId(null);
   };
 
@@ -187,6 +201,8 @@ export const useFormationManager = ({
     setIsSaveModalOpen,
     newFormationName,
     setNewFormationName,
+    newMatch,
+    setNewMatch,
     isLoadModalOpen,
     setIsLoadModalOpen,
     savedFormations,
@@ -194,6 +210,7 @@ export const useFormationManager = ({
     setLoadError,
     editingFormationId,
     currentFormationName,
+    currentMatch,
     handleLoad,
     isLoadingFormation,
     isProcessing,
