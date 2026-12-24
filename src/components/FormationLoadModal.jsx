@@ -1,57 +1,57 @@
 // src/components/FormationLoadModal.jsx
 import React from 'react';
 import { CircleX } from 'lucide-react';
-import SecondaryButton from './common/SecondaryButton';
+import Button from './common/Button';
+import Modal from './common/Modal';
 
 const FormationLoadModal = ({ isOpen, onClose, savedFormations, onLoad, onDelete, loadError }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-black border border-[#6B6B6B] p-6 m-2 rounded-2xl shadow-xl w-[400px]">
-        <h3 className="text-xl font-bold mb-4 border-b pb-2 text-white text-center">포메이션 목록</h3>
+    <Modal
+      title="포메이션 목록"
+      actions={
+        <Button variant="secondary" onClick={onClose}>
+          닫기
+        </Button>
+      }
+    >
+      {loadError && <p className="mt-3 text-sm text-danger">{loadError}</p>}
 
-        {loadError && <p className="text-red-500 mb-4">{loadError}</p>}
-
-        <div className="max-h-80 overflow-y-auto">
-          {savedFormations.length === 0 ? (
-            <p className="text-white text-center py-4">저장된 포메이션이 없습니다.</p>
-          ) : (
-            savedFormations.map((formation) => (
+      <div className="mt-4 max-h-80 overflow-y-auto space-y-2">
+        {savedFormations.length === 0 ? (
+          <p className="text-sm text-ink-2 text-center py-4">저장된 포메이션이 없습니다.</p>
+        ) : (
+          savedFormations.map((formation) => (
+            <div
+              key={formation.formationId}
+              className="py-3 pl-3.5 pr-1 bg-surface-1 rounded-control flex justify-between items-center"
+            >
+              {/* 포메이션 이름/날짜 영역 (클릭 시 로드) */}
               <div
-                key={formation.formationId}
-                className="p-3 mb-2 border border-[#6B6B6B] bg-[#0D1117] rounded-2xl hover:bg-indigo-50 transition duration-150 flex justify-between items-center"
+                onClick={() => onLoad(formation)} // 클릭 시 적용
+                className="grow min-w-0 cursor-pointer"
               >
-                {/* 포메이션 이름/날짜 영역 (클릭 시 로드) */}
-                <div
-                  onClick={() => onLoad(formation)} // 클릭 시 적용
-                  className="grow cursor-pointer"
-                >
-                  <p className="font-semibold text-white">{formation.name}</p>
-                  <p className="text-sm text-[#4493F8]">저장일: {new Date(formation.createdAt).toLocaleDateString()}</p>
-                </div>
-
-                {/* 삭제 버튼 */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(formation.formationId, formation.name);
-                  }}
-                  className="ml-4 p-1 text-sm text-red-500 hover:bg-red-900 rounded-full transition duration-150 shrink-0"
-                  aria-label="포메이션 삭제"
-                >
-                  <CircleX className="w-5 h-5" />
-                </button>
+                <p className="text-body font-semibold text-ink truncate">{formation.name}</p>
+                <p className="mt-0.5 text-label text-ink-3">저장일: {new Date(formation.createdAt).toLocaleDateString()}</p>
               </div>
-            ))
-          )}
-        </div>
 
-        <div className="flex justify-center mt-4">
-          <SecondaryButton onClick={onClose}>닫기</SecondaryButton>
-        </div>
+              {/* 삭제 버튼 */}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(formation.formationId, formation.name);
+                }}
+                className="w-11 h-11 grid place-items-center rounded-full text-ink-2 hover:text-danger transition duration-150 shrink-0"
+                aria-label="포메이션 삭제"
+              >
+                <CircleX className="w-5 h-5" />
+              </button>
+            </div>
+          ))
+        )}
       </div>
-    </div>
+    </Modal>
   );
 };
 

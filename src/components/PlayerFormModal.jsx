@@ -1,26 +1,19 @@
 // src/components/PlayerFormModal.jsx
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useId, useMemo } from 'react';
 import { Loader2 } from 'lucide-react';
 import TextInput from './common/TextInput';
-import GreenBtn from './common/GreenBtn';
-import SecondaryButton from './common/SecondaryButton';
+import Button from './common/Button';
+import Modal from './common/Modal';
 import { POSITION_GROUPS } from '../utils/positions';
-
-// 💡 PlayerForm에서 사용하던 상수들을 가져옵니다.
-const POSITION_COLORS = {
-  FW: 'bg-red-600 hover:bg-red-700',
-  MF: 'bg-green-600 hover:bg-green-700',
-  DF: 'bg-blue-600 hover:bg-blue-700',
-  GK: 'bg-yellow-500 hover:bg-yellow-600',
-};
-const DEFAULT_UNSELECTED_STYLE = 'bg-[#0D1117] text-white hover:bg-gray-300 border border-[#6B6B6B]';
+import { POSITION_STYLES } from '../utils/positionStyles';
 
 const PlayerFormModal = ({ isOpen, onClose, onSubmit, initialData, isSubmitting, error: propError }) => {
   // 💡 PlayerForm의 상태 관리 로직을 가져옵니다.
   const defaultData = useMemo(() => ({ name: '', position: '', backNumber: '' }), []);
   const [formData, setFormData] = useState({ ...defaultData, ...(initialData || {}) });
   const [localError, setLocalError] = useState('');
+  const formId = useId();
 
   useEffect(() => {
     const data = initialData || {};
@@ -60,70 +53,63 @@ const PlayerFormModal = ({ isOpen, onClose, onSubmit, initialData, isSubmitting,
   const submitLabel = isEditMode ? '수정' : '등록';
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
-      <div className="bg-black border border-[#6B6B6B] p-1 rounded-3xl shadow-xl w-full max-w-sm m-4">
-        {/* 💡 PlayerForm의 JSX를 여기에 통합합니다. */}
-        <form onSubmit={handleSubmit} className="p-4 mb-1 space-y-3 bg-black rounded-3xl">
-          <p className="block text-center font-semibold text-lg text-white">{submitLabel}</p>
-          {currentError && <p className="text-red-500 text-sm">{currentError}</p>}
-          <div className="space-y-2">
-            <label className="block text-center text-sm font-medium text-[#63FF70]">포지션 선택</label>
-            <div className="flex justify-around space-x-2 pt-1 pb-1">
-              {POSITION_GROUPS.map((pos) => (
-                <button
-                  key={pos}
-                  type="button"
-                  onClick={() => handlePositionSelect(pos)}
-                  className={`px-3 py-2 rounded-xl font-semibold transition duration-150 w-full text-sm ${
-                    formData.position === pos
-                      ? `${POSITION_COLORS[pos]} text-white shadow-md`
-                      : DEFAULT_UNSELECTED_STYLE
-                  }`}
-                >
-                  {pos}
-                </button>
-              ))}
-            </div>
-          </div>
-          <TextInput
-            type="text"
-            name="name"
-            placeholder="선수 이름 (예: 손흥민)"
-            value={formData.name}
-            onChange={handleChange}
-            required
-            className="w-full px-3 py-2 border rounded-lg focus:ring-blue-500 focus:border-blue-500"
-          />
-          <div className="flex space-x-3 pt-2 pb-1">
-            <TextInput
-              type="number"
-              name="backNumber"
-              placeholder="등번호 (예: 7)"
-              value={formData.backNumber}
-              onChange={handleChange}
-              required
-              min="1"
-              max="99"
-              className="w-1/3 px-3 py-2 pt-1 pb-1 border rounded-lg focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-          <div className="flex space-x-3 justify-center">
-            <GreenBtn type="submit" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin mr-2" /> 처리 중...
-                </>
-              ) : (
-                submitLabel
-              )}
-            </GreenBtn>
-            <SecondaryButton type="button" onClick={onClose} disabled={isSubmitting}>
-              취소
-            </SecondaryButton>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Modal
+      title={isEditMode ? '선수 정보 수정' : '새 선수 등록'}
+      actions={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            취소
+          </Button>
+          <Button type="submit" form={formId} disabled={isSubmitting}>
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" /> 처리 중...
+              </>
+            ) : (
+              submitLabel
+            )}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="mt-4 space-y-2.5">
+        {currentError && <p className="text-sm text-danger">{currentError}</p>}
+        <p className="text-sm font-semibold text-ink-2">포지션 선택</p>
+        <div className="flex gap-2">
+          {POSITION_GROUPS.map((pos) => (
+            <button
+              key={pos}
+              type="button"
+              onClick={() => handlePositionSelect(pos)}
+              aria-pressed={formData.position === pos}
+              className={`flex-1 h-11 rounded-control text-body font-bold transition duration-150 active:scale-98 ${
+                formData.position === pos ? `${POSITION_STYLES[pos]} ring-1 ring-current` : 'bg-surface-1 text-ink-2'
+              }`}
+            >
+              {pos}
+            </button>
+          ))}
+        </div>
+        <TextInput
+          type="text"
+          name="name"
+          placeholder="선수 이름 (예: 손흥민)"
+          value={formData.name}
+          onChange={handleChange}
+          required
+        />
+        <TextInput
+          type="number"
+          name="backNumber"
+          placeholder="등번호 (예: 7)"
+          value={formData.backNumber}
+          onChange={handleChange}
+          required
+          min="1"
+          max="99"
+        />
+      </form>
+    </Modal>
   );
 };
 

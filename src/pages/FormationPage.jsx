@@ -6,7 +6,7 @@ import PlayerIcon from '../components/PlayerIcon';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import PlayerListPanel from '../components/PlayerListPanel';
 import { RotateCcw, List, Download, Share2, PanelRightOpen, X } from 'lucide-react';
-import TrophyIcon from '../assets/TrophyIcon.svg';
+import Shirt from '../components/Shirt';
 import { useApiClient } from '../api/ApiClient';
 import PlayerListModal from '../components/PlayerListModal';
 import { useFormationDrag } from '../hooks/useFormationDrag';
@@ -145,7 +145,7 @@ const FormationPage = ({ team, teamId }) => {
     setActions(
       <button
         onClick={handleLoad}
-        className="p-2 text-white hover:bg-gray-700 rounded-full transition duration-150"
+        className="w-11 h-11 grid place-items-center text-ink rounded-full transition duration-150"
         aria-label="포메이션 불러오기"
       >
         <List className="w-5 h-5" />
@@ -239,22 +239,22 @@ const FormationPage = ({ team, teamId }) => {
           isQuarterPanelOpen ? 'w-2/3 overflow-hidden' : 'w-full'
         }`}
       >
-        <div className="px-4 py-1 flex justify-between items-center">
+        <div className="px-4.5 py-1 flex justify-between items-center">
           {/* 1. 팀 이름 (왼쪽 정렬) */}
-          <h2 className="text-xl font-bold flex items-center text-white shrink">
-            <img src={TrophyIcon} alt="포메이션 아이콘" className="w-6 h-6 mr-2" />
+          <h2 className="text-title font-bold flex items-center text-ink shrink">
+            <Shirt className="w-7 h-7 mr-2" />
             {teamName}
 
             {currentFormationName && (
-              <span className="ml-3 text-base font-semibold text-[#D9D9D9]">{currentFormationName}</span>
+              <span className="ml-2 text-sm font-medium text-ink-2">{currentFormationName}</span>
             )}
           </h2>
           {/* 2. 기능 버튼 그룹 (오른쪽 정렬) */}
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center shrink-0">
             {/* 초기화 버튼 */}
             <button
               onClick={handleReset}
-              className="p-2 text-sm text-red-500 hover:bg-red-900 rounded-full transition duration-150"
+              className="w-11 h-11 grid place-items-center text-ink-2 hover:text-ink rounded-full transition duration-150"
               aria-label="포메이션 초기화"
             >
               <RotateCcw className="w-5 h-5" />
@@ -264,7 +264,7 @@ const FormationPage = ({ team, teamId }) => {
               onClick={() => {
                 setIsShareModalOpen(true);
               }}
-              className="p-2 text-sm text-blue-500 hover:bg-blue-900 rounded-full transition duration-150"
+              className="w-11 h-11 grid place-items-center text-ink-2 hover:text-ink rounded-full transition duration-150"
               aria-label="포메이션 공유"
             >
               <Share2 className="w-5 h-5" />
@@ -272,7 +272,7 @@ const FormationPage = ({ team, teamId }) => {
             {/* 저장 버튼 */}
             <button
               onClick={handleSave}
-              className="p-2 text-sm text-green-600 hover:bg-green-900 rounded-full transition duration-150"
+              className="w-11 h-11 grid place-items-center text-accent-text rounded-full transition duration-150"
               aria-label="포메이션 저장"
             >
               <Download className="w-5 h-5" />
@@ -281,15 +281,15 @@ const FormationPage = ({ team, teamId }) => {
         </div>
 
         {/* 쿼터 선택 UI */}
-        <div className="px-4 py-2 flex justify-center space-x-2">
+        <div className="mx-4.5 mt-1 mb-3 p-0.75 grid grid-cols-4 rounded-control bg-surface-1">
           {[1, 2, 3, 4].map((q) => (
             <button
               key={q}
               onClick={() => setActiveQuarter(q)}
-              className={`px-4 py-1 rounded-lg text-sm font-semibold transition-colors ${
+              className={`h-11 rounded-[9px] text-body font-bold transition-colors ${
                 activeQuarter === q
-                  ? 'bg-[#63FF70] text-black'
-                  : 'bg-[#0D1117] text-white border border-[#6B6B6B] hover:bg-gray-700'
+                  ? 'bg-surface-3 text-ink'
+                  : 'text-ink-2'
               }`}
             >
               {q}Q
@@ -298,16 +298,16 @@ const FormationPage = ({ team, teamId }) => {
         </div>
 
         {/* 축구장 컴포넌트를 배치합니다. */}
-        <div className="mx-auto">
+        <div className="px-4.5 pb-4">
           <FootballPitch ref={setPitchRef}>
             {/* 쿼터 정보 표시 (이미지 캡처 시에만 보임) */}
             {capturingQuarter && (
-              <div className="absolute top-2 left-2 z-20 bg-black/60 text-white text-xs font-bold p-2 rounded-lg flex items-center justify-center">
+              <div className="absolute top-2 left-2 z-20 bg-black/60 text-white text-xs font-bold p-2 rounded-small flex items-center justify-center">
                 {capturingQuarter}Q
               </div>
             )}
             {/* 심판 정보 입력 UI */}
-            <div className="absolute top-2 right-2 z-20 flex items-center space-x-2 bg-black/60 p-2 rounded-lg">
+            <div className="absolute top-2 right-2 z-20 flex items-center space-x-2 bg-black/55 p-2 rounded-small">
               <span className="text-white font-bold text-xs shrink-0">심판:</span>
               <input
                 type="text"
@@ -315,7 +315,7 @@ const FormationPage = ({ team, teamId }) => {
                 onChange={(e) => setReferees((prev) => ({ ...prev, [activeQuarter]: e.target.value }))}
                 placeholder={capturingQuarter ? '' : '이름 입력'} // 이미지에 안내 문구가 찍히지 않게 합니다.
                 maxLength="4"
-                className="bg-transparent text-white text-xs w-12 border-b border-gray-500 focus:outline-none focus:border-white transition-colors"
+                className="bg-transparent text-white text-xs w-12 border-b border-dashed border-white/40 focus:outline-none focus:border-accent-text transition-colors"
                 disabled={!!capturingQuarter}
               />
             </div>
@@ -324,7 +324,12 @@ const FormationPage = ({ team, teamId }) => {
               return (
                 <div
                   key={player.id}
-                  className="absolute"
+                  // 이미지로 만드는 중에는 이동 효과가 끝나기 전에 찍히지 않도록 바로 옮깁니다.
+                  className={`absolute ${
+                    player.id === draggingId || capturingQuarter
+                      ? ''
+                      : 'transition-[left,top] duration-500 ease-spring motion-reduce:transition-none'
+                  }`}
                   // [핵심] 드래그 시작 이벤트 핸들러를 이 div로 이동/적용합니다.
                   onMouseDown={(e) => handleMouseDown(e, player.id)}
                   onTouchStart={(e) => handleMouseDown(e, player.id)} // 모바일 터치 이벤트 대비
@@ -349,7 +354,7 @@ const FormationPage = ({ team, teamId }) => {
                     touchAction: 'none', // ⚽️ 드래그 중 브라우저의 스크롤/새로고침 동작 방지
                   }}
                 >
-                  <PlayerIcon player={player} shirtColor="bg-blue-600" />
+                  <PlayerIcon player={player} isDragging={player.id === draggingId} />
                 </div>
               );
             })}
@@ -435,8 +440,8 @@ const FormationPage = ({ team, teamId }) => {
       <button
         onClick={() => setIsQuarterPanelOpen(true)}
         className={`absolute top-1/2 right-0 transform -translate-y-1/2 z-30
-                    bg-[#0D1117] border border-r-0 border-[#6B6B6B] 
-                    p-2 rounded-l-lg text-gray-400 hover:text-white hover:bg-gray-700 
+                    bg-surface-2 
+                    p-2 rounded-l-control text-ink-2 hover:text-ink 
                     transition-all duration-300 ease-in-out
                     ${isQuarterPanelOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
         aria-label="선수별 쿼터 현황 보기"
@@ -448,8 +453,8 @@ const FormationPage = ({ team, teamId }) => {
       <button
         onClick={() => setIsQuarterPanelOpen(false)}
         className={`absolute top-1/2 transform -translate-y-1/2 z-30
-                    bg-[#0D1117] border border-r-0 border-[#6B6B6B] 
-                    p-2 rounded-l-lg text-gray-400 hover:text-white hover:bg-gray-700 
+                    bg-surface-2 
+                    p-2 rounded-l-control text-ink-2 hover:text-ink 
                     transition-all duration-300 ease-in-out
                     right-[60%] sm:right-67
                     ${isQuarterPanelOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}

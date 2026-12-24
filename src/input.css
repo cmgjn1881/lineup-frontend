@@ -1,6 +1,68 @@
 /* 🔑 Tailwind CSS v4.x 공식 설정 방식 */
 @import 'tailwindcss';
 
+/* 디자인 기준값. 색이나 모양을 바꿀 때는 여기만 고치면 됩니다.
+   첫 화면(로그인, 설치 안내)은 아직 이전 디자인이라 이 값을 쓰지 않습니다.
+   static: SVG에서 var()로 직접 쓰는 값도 빠지지 않도록 모두 내보냅니다. */
+@theme static {
+  /* 배경과 면: 테두리 대신 밝기 차이로 영역을 나눕니다. */
+  --color-canvas: #000000;
+  --color-surface-1: #111113; /* 카드, 입력창 */
+  --color-surface-2: #1b1b1f; /* 모달, 보조 버튼 */
+  --color-surface-3: #26262b; /* 선택된 칸, 모달 안의 보조 버튼 */
+  --color-line: #222226;
+
+  /* 글자 */
+  --color-ink: #f4f4f6;
+  --color-ink-2: #a2a2ab;
+  --color-ink-3: #68686f;
+
+  /* 강조, 위험 */
+  --color-accent: #9b5cff;
+  --color-accent-text: #b68aff;
+  --color-accent-soft: #9b5cff29;
+  --color-danger: #ff6b5e;
+  --color-kakao: #fee500;
+
+  /* 포지션 */
+  --color-position-gk: #f2c94c;
+  --color-position-df: #5aa9ff;
+  --color-position-mf: #3fd18b;
+  --color-position-fw: #ff6b5e;
+
+  /* 유니폼과 경기장 */
+  --color-kit-field: #8e4dff;
+  --color-kit-field-number: #ffffff;
+  --color-kit-gk: #e8ff3a;
+  --color-kit-gk-number: #111111;
+  --color-grass-a: #173a24;
+  --color-grass-b: #153521;
+  --color-chalk: #ffffff52;
+
+  --radius-tag: 5px;
+  --radius-small: 8px;
+  --radius-control: 12px;
+  --radius-card: 14px;
+  --radius-modal: 20px;
+
+  --font-app: 'Pretendard Variable', Pretendard, -apple-system, system-ui, sans-serif;
+  --font-number: 'Barlow Condensed', sans-serif;
+  --text-caption: 11px;
+  --text-label: 12.5px;
+  --text-body: 15px;
+  --text-title: 16px;
+  --text-headline: 21px;
+
+  --ease-spring: cubic-bezier(0.3, 1.25, 0.5, 1);
+  --animate-fade-in: fade-in 0.2s ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
 /* 💡 [수정] @layer base를 사용하여 index.css의 핵심 스타일을 통합합니다. */
 @layer base {
   html {

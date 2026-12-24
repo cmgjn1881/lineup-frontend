@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { toBlob } from 'html-to-image';
 import toast from 'react-hot-toast';
+import { getCaptureStyles } from '../utils/captureStyles';
 
 const RENDER_WAIT_MS = 100;
 const DOWNLOAD_CLEANUP_MS = 100;
@@ -11,7 +12,8 @@ const PITCH_BACKGROUND = '#0A1F0C'; // 이미지의 빈 공간이 투명하게 �
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const captureQuarter = async (pitchElement, quarter) => {
-  const blob = await toBlob(pitchElement, { quality: 0.95, backgroundColor: PITCH_BACKGROUND });
+  const fontEmbedCSS = await getCaptureStyles(pitchElement);
+  const blob = await toBlob(pitchElement, { quality: 0.95, backgroundColor: PITCH_BACKGROUND, fontEmbedCSS });
   return new File([blob], `formation_Q${quarter}.png`, { type: 'image/png' });
 };
 

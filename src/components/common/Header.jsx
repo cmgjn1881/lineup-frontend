@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import backArrowIcon from '../../assets/arrow_back.svg';
+import { ChevronLeft } from 'lucide-react';
 import { useHeaderActions } from '../../context/HeaderActionsContext.jsx';
 
 const Header = () => {
@@ -30,21 +30,18 @@ const Header = () => {
   }
 
   return (
-    <header className="bg-black border-b border-[#6B6B6B] fixed top-0 left-0 w-full md:max-w-md md:left-1/2 md:-translate-x-1/2 z-10 h-14">
-      <div className="max-w-sm mx-auto px-4">
-        <div className="flex justify-between items-center h-14">
-          {/* 왼쪽 영역 (뒤로가기 버튼 + 페이지 제목) */}
-          <div className="flex items-center">
-            {showBackButton && (
-              <button onClick={handleBack} className="p-2 -ml-2">
-                <img src={backArrowIcon} alt="뒤로 가기" className="w-6 h-6" />
-              </button>
-            )}
-            <div className="text-white font-bold text-lg tracking-wider">{pageTitle}</div>
-          </div>
-          {/* 오른쪽 영역 (컨텍스트에서 받은 버튼 렌더링) */}
-          <div className="flex items-center">{actions}</div>
+    <header className="bg-canvas fixed top-0 left-0 w-full md:max-w-md md:left-1/2 md:-translate-x-1/2 z-10 h-14">
+      {/* 양옆 칸의 너비를 같게 두어 제목이 항상 가운데에 오게 합니다. */}
+      <div className="h-full px-1.5 grid grid-cols-[1fr_auto_1fr] items-center">
+        <div>
+          {showBackButton && (
+            <button onClick={handleBack} className="w-11 h-11 grid place-items-center text-ink" aria-label="뒤로 가기">
+              <ChevronLeft className="w-6 h-6" />
+            </button>
+          )}
         </div>
+        <div className="text-title font-semibold text-ink">{pageTitle}</div>
+        <div className="flex justify-end">{actions}</div>
       </div>
     </header>
   );

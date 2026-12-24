@@ -2,15 +2,8 @@
 
 import React, { useMemo } from 'react';
 import { UserCheck } from 'lucide-react';
+import PositionTag from './common/PositionTag';
 import { compareByPosition } from '../utils/positions';
-
-// 💡 [추가] 포지션별 색상 정의
-const POSITION_COLORS = {
-  FW: 'text-red-400',
-  MF: 'text-green-400',
-  DF: 'text-blue-400',
-  GK: 'text-yellow-400',
-};
 
 const PlayerQuarterStatusPanel = ({ formationsByQuarter, teamPlayers, isOpen }) => {
   // 1. 선수별 쿼터 배정 정보를 계산하는 로직
@@ -58,15 +51,15 @@ const PlayerQuarterStatusPanel = ({ formationsByQuarter, teamPlayers, isOpen }) 
 
   return (
     <div
-      className={`absolute top-0 right-0 h-full w-[60%] sm:max-w-2xs bg-[#0D1117] border-l border-[#6B6B6B] shadow-2xl z-30 transform transition-transform duration-300 ease-in-out ${
+      className={`absolute top-0 right-0 h-full w-[60%] sm:max-w-2xs bg-surface-1 z-30 transform transition-transform duration-300 ease-in-out ${
         isOpen ? 'translate-x-0' : 'translate-x-full'
       }`}
     >
       <div className="p-4 flex flex-col h-full">
         {/* 헤더: 제목과 닫기 버튼 */}
-        <div className="flex justify-between items-center mb-4 pb-2 border-b border-gray-700">
-          <h3 className="text-lg font-semibold text-white flex items-center">
-            <UserCheck className="w-5 h-5 mr-2 text-[#63FF70]" />
+        <div className="flex justify-between items-center mb-4 pb-2 border-b border-line">
+          <h3 className="text-lg font-bold text-ink flex items-center">
+            <UserCheck className="w-5 h-5 mr-2 text-accent-text" />
             선수별 쿼터 현황
           </h3>
         </div>
@@ -74,19 +67,17 @@ const PlayerQuarterStatusPanel = ({ formationsByQuarter, teamPlayers, isOpen }) 
         {/* 선수 목록 (스크롤 가능) */}
         <div className="grow overflow-y-auto">
           {playerQuarterAssignments.map((player) => (
-            <div key={player.id} className="mb-2 p-2 rounded-md hover:bg-gray-800">
+            <div key={player.id} className="mb-2 p-2 rounded-small">
               {/* 등번호, 포지션, 이름을 함께 표시하도록 UI 개선 */}
-              <div className="flex items-baseline space-x-2">
-                <span className="text-sm font-mono text-gray-500 w-6 text-right">
-                  {player.backNumber || player.number || '?'}.
+              <div className="flex items-center space-x-2">
+                <span className="font-number text-base text-ink-2 w-6 text-right">
+                  {player.backNumber || player.number || '?'}
                 </span>
-                <span className={`font-bold text-sm w-7 ${POSITION_COLORS[player.position] || 'text-gray-400'}`}>
-                  {player.position}
-                </span>
-                <p className="font-semibold text-white truncate">{player.name}</p>
-                <span className="text-xs font-medium text-gray-400">({player.quarters.length}쿼터)</span>
+                <PositionTag position={player.position} />
+                <p className="text-body font-semibold text-ink truncate">{player.name}</p>
+                <span className="text-label text-ink-3 shrink-0">({player.quarters.length}쿼터)</span>
               </div>
-              <p className="text-sm text-gray-400">
+              <p className="mt-1 text-label text-ink-2">
                 배정된 쿼터: {player.quarters.length > 0 ? player.quarters.join('Q, ') + 'Q' : '없음'}
               </p>
             </div>

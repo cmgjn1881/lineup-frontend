@@ -31,22 +31,22 @@ const ProfilePage = () => {
   };
 
   return (
-    <div className="p-4 h-full flex flex-col">
+    <div className="px-4.5 py-4 h-full flex flex-col">
       {/* 1. 계정 정보 영역 (남은 공간을 모두 차지) */}
       <div className="grow">
-        <div className="bg-[#0D1117] p-4 mt-4 rounded-3xl shadow-md border border-[#6B6B6B]">
-          <h3 className="text-lg font-semibold text-white mb-2">계정 정보</h3>
+        <div className="bg-surface-1 p-4 mt-2 rounded-card">
+          <h3 className="text-title font-bold text-ink mb-2">계정 정보</h3>
           <div className="flex justify-between items-center py-2">
-            <span className="text-white">이름</span>
-            <span className="font-medium text-[#63FF70]">{userName}</span>
+            <span className="text-body text-ink-2">이름</span>
+            <span className="text-body font-semibold text-ink">{userName}</span>
           </div>
           <div className="flex justify-between items-center py-2">
             {auth.isSocial ? (
-              <span className="text-[#FBD300] font-bold">카카오 로그인</span>
+              <span className="text-body font-semibold text-kakao">카카오 로그인</span>
             ) : (
-              <span className="text-white">이메일</span>
+              <span className="text-body text-ink-2">이메일</span>
             )}
-            <span className="font-medium text-gray-400">{userEmail}</span>
+            <span className="text-sm text-ink-2">{userEmail}</span>
           </div>
         </div>
       </div>
@@ -57,14 +57,14 @@ const ProfilePage = () => {
         <div className="space-y-3 p-4">
           <button
             onClick={() => auth.logout('user')}
-            className="block text-red-500 hover:text-red-400 transition-colors text-sm"
+            className="block py-1 text-body text-ink-2 hover:text-ink transition-colors"
           >
             로그아웃
           </button>
 
           <button
             onClick={() => setIsConfirmOpen(true)}
-            className="block text-gray-400 hover:text-white transition-colors text-sm"
+            className="block py-1 text-body text-danger transition-colors"
           >
             계정 탈퇴
           </button>
@@ -72,7 +72,7 @@ const ProfilePage = () => {
             href="https://sites.google.com/view/squadbuilder-privacypolicy"
             target="_blank"
             rel="noopener noreferrer"
-            className="block text-xs text-gray-400 underline hover:text-gray-200 transition-colors"
+            className="block text-label text-ink-3 underline hover:text-ink-2 transition-colors"
           >
             개인정보처리방침
           </a>
