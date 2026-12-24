@@ -141,6 +141,7 @@ export const AuthProvider = ({ children }) => {
 
   const authContextValue = useMemo(
     () => ({
+      api,
       isAuthenticated,
       userEmail,
       userName,
@@ -149,13 +150,13 @@ export const AuthProvider = ({ children }) => {
       isLoading,
       accessToken,
       refreshToken,
-      refreshTokens, // 💡 신규 함수 추가
       loginWithToken,
       logout,
       executeWithdraw,
       clearAuthData,
     }),
     [
+      api,
       isAuthenticated,
       userId,
       isLoading,
@@ -164,7 +165,6 @@ export const AuthProvider = ({ children }) => {
       isSocial,
       accessToken,
       refreshToken,
-      refreshTokens,
       loginWithToken,
       logout,
       executeWithdraw,

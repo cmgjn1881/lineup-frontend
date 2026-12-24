@@ -227,4 +227,36 @@ test.describe('이미지 공유', () => {
     await expect(page.getByText('포메이션 이미지 생성 중...')).toBeHidden();
     await expectLeavesFreely(page);
   });
+
+  test('휴대폰에서는 고른 쿼터를 모두 공유하고, 빈 심판 이름은 그대로 둔다', async ({ page }) => {
+    await loadSavedFormation(page);
+    // 선수가 배치된 쿼터만 공유할 수 있으므로 2쿼터에도 한 명을 배치합니다.
+    await button(page, '2Q').click();
+    await icons(page).first().click();
+    await page.locator('.fixed.inset-0').getByText('선수1', { exact: true }).click();
+    await expect(icons(page).first()).toContainText('선수1');
+
+    await page.evaluate(() => {
+      navigator.canShare = () => true;
+      navigator.share = async ({ files, title }) => {
+        window.shared = { title, names: files.map((file) => file.name), sizes: files.map((file) => file.size) };
+      };
+    });
+    await button(page, '포메이션 공유').click();
+    await page.getByLabel('1쿼터').check();
+    await page.getByLabel('2쿼터').check();
+    await button(page, '공유').click();
+
+    await page.waitForFunction(() => window.shared);
+    const shared = await page.evaluate(() => window.shared);
+    expect(shared.title).toBe('FC테스트 포메이션');
+    expect(shared.names).toEqual(['formation_Q1.png', 'formation_Q2.png']);
+    expect(Math.min(...shared.sizes)).toBeGreaterThan(1000);
+
+    await expect(page.getByText('포메이션 이미지 생성 중...')).toBeHidden();
+    await button(page, '2Q').click();
+    await expect(page.getByPlaceholder('이름 입력')).toHaveValue('');
+    await button(page, '1Q').click();
+    await expect(page.getByPlaceholder('이름 입력')).toHaveValue('김심판');
+  });
 });

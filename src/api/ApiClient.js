@@ -1,7 +1,7 @@
 // src/api/ApiClient.js
 
 import axios from 'axios';
-import { useContext, useMemo } from 'react';
+import { useContext } from 'react';
 import { AuthContext } from '../context/AuthContextDefinition';
 
 export const RENDER_BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -154,11 +154,5 @@ export class ApiClient {
     );
 }
 
-// Custom Hook: API 클라이언트를 사용하기 쉽게 제공
-export const useApiClient = () => {
-  // 💡 [수정] AuthContext에서 refreshTokens와 logout 함수만 가져옵니다.
-  const { refreshTokens, logout } = useContext(AuthContext);
-
-  // 💡 [수정] ApiClient가 더 이상 상태 값에 의존하지 않으므로, 의존성 배열에서 상태 관련 값들을 제거합니다.
-  return useMemo(() => new ApiClient(refreshTokens, logout), [refreshTokens, logout]);
-};
+// AuthProvider가 만든 하나의 ApiClient를 모든 화면이 함께 사용합니다.
+export const useApiClient = () => useContext(AuthContext).api;
