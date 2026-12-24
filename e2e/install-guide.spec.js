@@ -103,7 +103,7 @@ test.describe('로그인된 사용자', () => {
   test('안내가 뜨지 않는다', async ({ page }) => {
     await login(page);
     await page.goto('/');
-    await expect(page.getByText('팀 추가하기')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '내 팀' })).toBeVisible();
     await expect(guide(page)).toBeHidden();
   });
 });

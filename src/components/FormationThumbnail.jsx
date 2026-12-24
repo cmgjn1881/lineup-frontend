@@ -4,7 +4,7 @@ import Shirt from './Shirt';
 
 // 1쿼터 배치를 작게 보여줍니다. points의 좌표는 0~1000입니다.
 const FormationThumbnail = ({ points = [], className = '' }) => (
-  <div className={`relative aspect-2/3 rounded-small overflow-hidden bg-grass-a ${className}`} aria-hidden="true">
+  <div className={`relative aspect-2/3 overflow-hidden bg-grass-a ${className}`} aria-hidden="true">
     <PitchField />
     {points.map(({ coordX, coordY, backNumber, position }) => (
       <div

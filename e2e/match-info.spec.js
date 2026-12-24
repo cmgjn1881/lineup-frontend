@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 
 const SUMMARY = 'vs 강남 유나이티드 · 12.20 (일) 08:00 · 탄천 풋살장';
 const summary = (page) => page.getByText(/^vs /);
-const openSaveModal = (page) => button(page, '포메이션 저장').click();
+const openSaveModal = (page) => button(page, '포메이션 저장하기').click();
 
 const save = async (page) => {
   const request = page.waitForRequest((req) => /^(POST|PUT)$/.test(req.method()) && req.url().includes('/api/formation'));

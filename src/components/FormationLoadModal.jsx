@@ -34,7 +34,7 @@ const FormationLoadModal = ({ isOpen, onClose, savedFormations, onLoad, onDelete
                 onClick={() => onLoad(formation)} // 클릭 시 적용
                 className="grow min-w-0 flex items-center gap-3 cursor-pointer"
               >
-                <FormationThumbnail points={formation.thumbnail} className="w-16 shrink-0" />
+                <FormationThumbnail points={formation.thumbnail} className="w-16 rounded-small shrink-0" />
                 <div className="min-w-0">
                   <p className="text-body font-semibold text-ink truncate">{formation.name}</p>
                   {formatMatch(formation) && (

@@ -6,7 +6,7 @@ import { AuthProvider } from './context/AuthContext';
 import { createHashRouter, RouterProvider, Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/useAuth';
 import LoginPage from './pages/LoginPage';
-import TeamPage from './pages/TeamPage';
+import HomePage from './pages/HomePage';
 import TeamDetailPage from './pages/TeamDetailPage';
 import PlayerListPage from './pages/PlayerListPage';
 import ProfilePage from './pages/ProfilePage';
@@ -40,7 +40,7 @@ const ProtectedRoute = ({ children }) => {
 
 const TeamDetailWrapper = () => <TeamRoute>{(team, teamId) => <TeamDetailPage team={team} teamId={teamId} />}</TeamRoute>;
 
-const PlayerListWrapper = () => <TeamRoute>{(team, teamId) => <PlayerListPage team={team} teamId={teamId} />}</TeamRoute>;
+const PlayerListWrapper = () => <TeamRoute>{(_team, teamId) => <PlayerListPage teamId={teamId} />}</TeamRoute>;
 
 const FormationWrapper = () => (
   <Suspense fallback={<LoadingOverlay isActive mainText="포메이션 준비 중..." subText="잠시만 기다려주세요." />}>
@@ -102,7 +102,7 @@ const router = createHashRouter([
         path: 'teams',
         element: (
           <ProtectedRoute>
-            <TeamPage />
+            <HomePage />
           </ProtectedRoute>
         ),
       },
@@ -123,7 +123,8 @@ const router = createHashRouter([
         ),
       },
       {
-        path: 'teams/:teamId/formation',
+        // formationId가 있으면 저장된 포메이션을 열고, 없으면 새로 만듭니다.
+        path: 'teams/:teamId/formation/:formationId?',
         element: (
           <ProtectedRoute>
             <FormationWrapper />

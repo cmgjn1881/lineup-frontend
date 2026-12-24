@@ -16,6 +16,7 @@ export const useFormationManager = ({
   teamPlayers,
   referees,
   setReferees,
+  onFormationChange, // 편집 중인 포메이션이 바뀌면 ID(없으면 null)를 알립니다.
 }) => {
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [newFormationName, setNewFormationName] = useState('');
@@ -109,6 +110,7 @@ export const useFormationManager = ({
         response = await api.saveTeamFormation(formationSaveData);
         toast.success(`포메이션 "${nameToDisplay}"이(가) 성공적으로 저장되었습니다!`);
         setEditingFormationId(response.data); // 서버는 생성된 ID 숫자만 응답합니다.
+        onFormationChange(response.data);
       }
       setCurrentFormationName(nameToDisplay);
       setCurrentMatch(newMatch);
@@ -148,10 +150,9 @@ export const useFormationManager = ({
     });
   };
 
-  const proceedToLoadFormation = useCallback(
-    async (formation) => {
-      const formationId = formation.formationId;
-      if (!formationId) return;
+  // 저장된 포메이션을 경기장에 엽니다. 성공하면 이름을, 실패하면 null을 돌려줍니다.
+  const openFormation = useCallback(
+    async (formationId) => {
       setIsLoadingFormation(true);
       try {
         const response = await api.getFormationDetail(formationId);
@@ -160,33 +161,40 @@ export const useFormationManager = ({
         loadFormation(detailedFormation.placements, teamPlayers, loadedReferees);
         setReferees(loadedReferees);
 
-        setEditingFormationId(formationId);
+        setEditingFormationId(detailedFormation.formationId); // 주소에서 온 formationId는 문자열이므로 응답 값을 씁니다.
         setCurrentFormationName(detailedFormation.name);
         setCurrentMatch(toMatchForm(detailedFormation));
-        toast.success(`포메이션 "${detailedFormation.name}"이(가) 경기장에 적용되었습니다.`);
+        onFormationChange(formationId);
+        return detailedFormation.name;
       } catch (error) {
         toast.error('포메이션을 불러오는 데 실패했습니다.');
         console.error(error);
+        return null;
       } finally {
         setIsLoadingFormation(false);
       }
     },
-    [api, loadFormation, teamPlayers, setReferees]
+    [api, loadFormation, teamPlayers, setReferees, onFormationChange]
   );
 
   const handleSelectFormation = (formation) => {
+    const load = async () => {
+      const loadedName = await openFormation(formation.formationId);
+      if (loadedName) toast.success(`포메이션 "${loadedName}"이(가) 경기장에 적용되었습니다.`);
+    };
+
     setIsLoadModalOpen(false);
     if (isDirty) {
       setConfirmDialog({
         isOpen: true,
         title: '포메이션 불러오기',
         message: `"${formation.name}"을(를) 불러오면 현재 변경사항이 손실됩니다.\n계속 진행하시겠습니까?`,
-        onConfirm: () => proceedToLoadFormation(formation),
+        onConfirm: load,
         confirmText: '계속',
         cancelText: '취소',
       });
     } else {
-      proceedToLoadFormation(formation);
+      load();
     }
   };
 
@@ -194,6 +202,7 @@ export const useFormationManager = ({
     setCurrentFormationName(null);
     setCurrentMatch(EMPTY_MATCH);
     setEditingFormationId(null);
+    onFormationChange(null);
   };
 
   return {
@@ -218,6 +227,7 @@ export const useFormationManager = ({
     handleConfirmSave,
     handleDeleteFormation,
     handleSelectFormation,
+    openFormation,
     resetFormationName,
   };
 };

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import {
   button, dragIcon, expectLeaveWarning, expectLeavesFreely, getSlots, iconCenter, icons, loadSavedFormation, login,
   mockApi, openFormation,
+  quarterTab,
 } from './helpers';
 
 // getSlots/icons의 순서: 5 = RCM, 6 = CDM, 7 = LCM
@@ -18,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const saveAs = async (page, name) => {
-  await button(page, '포메이션 저장').click();
+  await button(page, '포메이션 저장하기').click();
   await page.getByPlaceholder('예: 공격형 4-3-3').fill(name);
   await button(page, '저장').click();
   await expect(page.getByText(new RegExp(`"${name}".*성공적으로 (저장|수정)되었습니다`))).toBeVisible();
@@ -101,7 +102,7 @@ test.describe('저장하지 않은 변경사항 경고', () => {
   });
 
   test('다른 쿼터를 보기만 하면 경고하지 않는다', async ({ page }) => {
-    await button(page, '2Q').click();
+    await quarterTab(page, 2).click();
     await expectLeavesFreely(page);
   });
 
@@ -152,7 +153,7 @@ test('새로 저장한 포메이션을 다시 저장하면 새로 만들지 않�
 
 test.describe('저장 창의 포메이션 이름', () => {
   const openSaveModal = async (page) => {
-    await button(page, '포메이션 저장').click();
+    await button(page, '포메이션 저장하기').click();
     return page.getByPlaceholder('예: 공격형 4-3-3');
   };
 
@@ -206,11 +207,11 @@ test.describe('이미지 공유', () => {
   test('공유 창을 다시 열면 이전 선택이 남지 않는다', async ({ page }) => {
     await loadSavedFormation(page);
     await button(page, '포메이션 공유').click();
-    await page.getByLabel('1쿼터').check();
+    await page.getByRole('checkbox', { name: '1쿼터' }).check();
     await button(page, '취소').click();
 
     await button(page, '포메이션 공유').click();
-    await expect(page.getByLabel('1쿼터')).not.toBeChecked();
+    await expect(page.getByRole('checkbox', { name: '1쿼터' })).not.toBeChecked();
   });
 
   test('선택한 쿼터의 이미지를 만들고, 이후 경고하지 않는다', async ({ page }) => {
@@ -218,7 +219,7 @@ test.describe('이미지 공유', () => {
     // 공유 기능이 없는 PC 브라우저처럼 다운로드로 처리되게 합니다.
     await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }));
     await button(page, '포메이션 공유').click();
-    await page.getByLabel('1쿼터').check();
+    await page.getByRole('checkbox', { name: '1쿼터' }).check();
 
     const download = page.waitForEvent('download');
     await button(page, '공유').click();
@@ -231,7 +232,7 @@ test.describe('이미지 공유', () => {
   test('휴대폰에서는 고른 쿼터를 모두 공유하고, 빈 심판 이름은 그대로 둔다', async ({ page }) => {
     await loadSavedFormation(page);
     // 선수가 배치된 쿼터만 공유할 수 있으므로 2쿼터에도 한 명을 배치합니다.
-    await button(page, '2Q').click();
+    await quarterTab(page, 2).click();
     await icons(page).first().click();
     await page.locator('.fixed.inset-0').getByText('선수1', { exact: true }).click();
     await expect(icons(page).first()).toContainText('선수1');
@@ -243,8 +244,8 @@ test.describe('이미지 공유', () => {
       };
     });
     await button(page, '포메이션 공유').click();
-    await page.getByLabel('1쿼터').check();
-    await page.getByLabel('2쿼터').check();
+    await page.getByRole('checkbox', { name: '1쿼터' }).check();
+    await page.getByRole('checkbox', { name: '2쿼터' }).check();
     await button(page, '공유').click();
 
     await page.waitForFunction(() => window.shared);
@@ -254,9 +255,9 @@ test.describe('이미지 공유', () => {
     expect(Math.min(...shared.sizes)).toBeGreaterThan(1000);
 
     await expect(page.getByText('포메이션 이미지 생성 중...')).toBeHidden();
-    await button(page, '2Q').click();
+    await quarterTab(page, 2).click();
     await expect(page.getByPlaceholder('이름 입력')).toHaveValue('');
-    await button(page, '1Q').click();
+    await quarterTab(page, 1).click();
     await expect(page.getByPlaceholder('이름 입력')).toHaveValue('김심판');
   });
 
@@ -269,7 +270,7 @@ test.describe('이미지 공유', () => {
       };
     });
     await button(page, '포메이션 공유').click();
-    await page.getByLabel('1쿼터').check();
+    await page.getByRole('checkbox', { name: '1쿼터' }).check();
     await button(page, '공유').click();
     await page.waitForFunction(() => window.sharedFile);
 

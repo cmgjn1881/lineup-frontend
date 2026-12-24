@@ -19,6 +19,7 @@ const PLAYERS = POSITIONS.map((_, i) => ({
 
 const SAVED_FORMATION = {
   formationId: 7,
+  teamId: 1,
   name: '저장된 전술',
   createdAt: '2026-01-01T00:00:00',
   referees: { 1: '김심판' },
@@ -63,10 +64,10 @@ const applyMatch = (formation, { matchAt, matchPlace, opponent, clearMatch }) =>
 
 // 모든 API 요청을 가짜 응답으로 대체하고, 요청 기록('GET /api/teams' 형태)을 반환합니다.
 // 응답 형식은 백엔드(lineup-maker-api)의 Controller와 Response DTO에 맞춥니다. 백엔드가 바뀌면 함께 수정하세요.
-export const mockApi = async (page, { teamsFail = false } = {}) => {
+export const mockApi = async (page, { teamsFail = false, teams: initialTeams = TEAMS } = {}) => {
   const calls = [];
   let nextId = 100;
-  let teams = [...TEAMS];
+  let teams = [...initialTeams];
   let players = [...PLAYERS];
   let formations = [SAVED_FORMATION];
 
@@ -96,7 +97,9 @@ export const mockApi = async (page, { teamsFail = false } = {}) => {
       players = players.filter((p) => p.playerId !== playerId);
       return { status: 204 };
     }],
-    ['GET', /^\/api\/formation$/, () => ({ json: formations.map(toListItem) })],
+    ['GET', /^\/api\/formation$/, (_, __, query) => ({
+      json: formations.filter((f) => String(f.teamId) === query.get('teamId')).map(toListItem),
+    })],
     ['GET', /^\/api\/formation\/(\d+)$/, ([id]) => ({ json: formations.find((f) => f.formationId === id) })],
     // 저장과 수정은 객체가 아니라 포메이션 ID 숫자만 응답합니다.
     ['POST', /^\/api\/formation$/, (_, body) => {
@@ -128,12 +131,12 @@ export const mockApi = async (page, { teamsFail = false } = {}) => {
   await page.route((url) => url.pathname.startsWith('/api/'), (route) => {
     const request = route.request();
     const method = request.method();
-    const { pathname } = new URL(request.url());
+    const { pathname, searchParams } = new URL(request.url());
     calls.push(`${method} ${pathname}`);
 
     for (const [handlerMethod, pattern, respond] of handlers) {
       const match = method === handlerMethod && pathname.match(pattern);
-      if (match) return route.fulfill(respond(match.slice(1).map(Number), request.postDataJSON()));
+      if (match) return route.fulfill(respond(match.slice(1).map(Number), request.postDataJSON(), searchParams));
     }
     return route.fulfill({ status: 404, json: { message: `준비되지 않은 API: ${method} ${pathname}` } });
   });
@@ -149,7 +152,10 @@ export const login = (page) =>
 
 export const button = (page, name) => page.getByRole('button', { name, exact: true });
 
-// 팀 목록 → 팀 상세 → 포메이션 순서로 이동합니다.
+// 쿼터 탭. 이름에 배정 인원이 함께 들어 있습니다. (예: '1Q 11명')
+export const quarterTab = (page, quarter) => page.getByRole('button', { name: new RegExp(`^${quarter}Q`) });
+
+// 홈 → 팀 → 새 라인업 순서로 이동합니다.
 export const openFormation = async (page) => {
   await page.goto('/#/teams');
   await page.locator('a[href="#/teams/1"]').click();

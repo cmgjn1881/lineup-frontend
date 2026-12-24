@@ -8,20 +8,20 @@ test.describe('URL로 바로 열기', () => {
     await mockApi(page);
     await page.goto('/#/teams/1');
     await expect(page.getByRole('heading', { name: 'FC테스트' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '팀 선수 관리' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '선수 관리' })).toBeVisible();
   });
 
   test('선수 관리', async ({ page }) => {
     await mockApi(page);
     await page.goto('/#/teams/2/players');
-    await expect(page.getByRole('heading', { name: '다른팀' })).toBeVisible();
-    await expect(page.getByText('선수 목록 (11명)')).toBeVisible();
+    await expect(page.getByText('선수 관리', { exact: true })).toBeVisible();
+    await expect(button(page, '전체 11')).toBeVisible();
   });
 
   test('포메이션', async ({ page }) => {
     await mockApi(page);
     await page.goto('/#/teams/1/formation');
-    await expect(page.getByRole('heading', { name: 'FC테스트' })).toBeVisible();
+    await expect(page.getByText('FC테스트', { exact: true })).toBeVisible();
     await expect(icons(page)).toHaveCount(11);
   });
 });
@@ -32,7 +32,7 @@ for (const path of ['', '/players', '/formation']) {
     await page.goto(`/#/teams/999${path}`);
     await expect(page.getByText('팀을 찾을 수 없습니다.')).toBeVisible();
     await button(page, '팀 목록으로 이동').click();
-    await expect(page.getByText('팀 추가하기')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '내 팀' })).toBeVisible();
   });
 }
 
