@@ -73,6 +73,28 @@ test.describe('선수 탭과 드래그', () => {
   });
 });
 
+test.describe('손가락으로 드래그', () => {
+  test.use({ hasTouch: true });
+
+  test('위치만 바뀌고 수정 창은 뜨지 않으며, 탭하면 뜬다', async ({ page }) => {
+    await loadSavedFormation(page);
+    const from = await iconCenter(page, CDM);
+    const touch = await page.context().newCDPSession(page);
+    const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+    await send('touchStart', [from]);
+    for (let step = 1; step <= 6; step++) await send('touchMove', [{ x: from.x, y: from.y - step * 15 }]);
+    await send('touchEnd', []);
+
+    await expect.poll(async () => (await getSlots(page))[CDM].position).toBe('CM');
+    await expect(page.getByText('선수 정보')).toBeHidden();
+
+    const moved = await iconCenter(page, CDM);
+    await page.touchscreen.tap(moved.x, moved.y);
+    await expect(page.getByText('선수 정보')).toBeVisible();
+  });
+});
+
 test.describe('저장하지 않은 변경사항 경고', () => {
   test('아무것도 바꾸지 않으면 경고하지 않는다', async ({ page }) => {
     await expectLeavesFreely(page);
@@ -204,5 +226,37 @@ test.describe('이미지 공유', () => {
 
     await expect(page.getByText('포메이션 이미지 생성 중...')).toBeHidden();
     await expectLeavesFreely(page);
+  });
+
+  test('휴대폰에서는 고른 쿼터를 모두 공유하고, 빈 심판 이름은 그대로 둔다', async ({ page }) => {
+    await loadSavedFormation(page);
+    // 선수가 배치된 쿼터만 공유할 수 있으므로 2쿼터에도 한 명을 배치합니다.
+    await button(page, '2Q').click();
+    await icons(page).first().click();
+    await page.locator('.fixed.inset-0').getByText('선수1', { exact: true }).click();
+    await expect(icons(page).first()).toContainText('선수1');
+
+    await page.evaluate(() => {
+      navigator.canShare = () => true;
+      navigator.share = async ({ files, title }) => {
+        window.shared = { title, names: files.map((file) => file.name), sizes: files.map((file) => file.size) };
+      };
+    });
+    await button(page, '포메이션 공유').click();
+    await page.getByLabel('1쿼터').check();
+    await page.getByLabel('2쿼터').check();
+    await button(page, '공유').click();
+
+    await page.waitForFunction(() => window.shared);
+    const shared = await page.evaluate(() => window.shared);
+    expect(shared.title).toBe('FC테스트 포메이션');
+    expect(shared.names).toEqual(['formation_Q1.png', 'formation_Q2.png']);
+    expect(Math.min(...shared.sizes)).toBeGreaterThan(1000);
+
+    await expect(page.getByText('포메이션 이미지 생성 중...')).toBeHidden();
+    await button(page, '2Q').click();
+    await expect(page.getByPlaceholder('이름 입력')).toHaveValue('');
+    await button(page, '1Q').click();
+    await expect(page.getByPlaceholder('이름 입력')).toHaveValue('김심판');
   });
 });

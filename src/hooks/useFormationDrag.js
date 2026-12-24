@@ -18,6 +18,33 @@ const calculateInitialFormation = () => {
   });
 };
 
+const ICON_SIZE_PX = 64;
+const POSITION_TEXT_OFFSET_PX = 12;
+const DRAG_THRESHOLD_PX = 3; // 이 거리보다 많이 움직여야 드래그로 봅니다.
+const SWAP_THRESHOLD = 5; // 이 거리(%) 안에 다른 선수가 있으면 자리를 바꿉니다.
+
+// 마우스와 터치 이벤트에서 화면 좌표를 꺼냅니다. (touchend에는 touches가 비어 있습니다.)
+const getClientPoint = (event) => {
+  const { clientX, clientY } = event.touches?.[0] ?? event.changedTouches?.[0] ?? event;
+  return { clientX, clientY };
+};
+
+// 화면 좌표를 경기장 좌표(%)로 바꿉니다. 아이콘이 경기장 밖이나 GK 구역으로 나가지 않도록 제한합니다.
+const toPitchPosition = ({ clientX, clientY }, pitchElement) => {
+  const rect = pitchElement.getBoundingClientRect();
+  const halfWidth = (ICON_SIZE_PX / 2 / rect.width) * 100;
+  const halfHeight = (ICON_SIZE_PX / 2 / rect.height) * 100;
+  const topMargin = ((ICON_SIZE_PX / 2 + POSITION_TEXT_OFFSET_PX) / rect.height) * 100;
+  const maxY = SLOT_ZONES_BOUNDS.GK.minY - halfHeight;
+
+  const x = ((clientX - rect.left) / rect.width) * 100;
+  const y = ((clientY - rect.top) / rect.height) * 100;
+  return {
+    x: Math.max(halfWidth, Math.min(100 - halfWidth, x)),
+    y: Math.max(topMargin, Math.min(maxY, y)),
+  };
+};
+
 // 저장 여부 비교용 스냅샷을 만듭니다.
 // 쿼터 탭을 눌러 보기만 해도 기본 포메이션이 생성되므로, 기본 상태 그대로인 쿼터는 제외합니다.
 const serializeQuarter = (formation) => JSON.stringify(formation.map((p) => [p.dbPlayerId, p.x, p.y]));
@@ -49,7 +76,7 @@ export const useFormationDrag = (referees) => {
   const draggingIdRef = useRef(null);
   const isDraggingRef = useRef(false);
   const startPositionRef = useRef(null);
-  const formationRef = useRef(formationsByQuarter, activeQuarter);
+  const formationRef = useRef([]);
 
   const currentSnapshot = useMemo(
     () => createSnapshot(formationsByQuarter, referees),
@@ -127,8 +154,6 @@ export const useFormationDrag = (referees) => {
       // 6. 불러온 후 첫 번째 쿼터를 활성화
       const firstQuarter = Object.keys(newFormationsByQuarter)[0] || 1;
       setActiveQuarter(parseInt(firstQuarter));
-
-      console.log('✅ 포메이션 로드 완료 (쿼터별 그룹화):', newFormationsByQuarter);
     },
     []
   );
@@ -212,8 +237,21 @@ export const useFormationDrag = (referees) => {
           }
           return player;
         });
-        console.log(`Swapped Player ID ${draggedPlayerId} with Player ID ${targetPlayerId}`);
         return { ...prev, [activeQuarter]: newFormation };
+      });
+    },
+    [activeQuarter]
+  );
+
+  // 현재 쿼터에서 선수 한 명의 정보만 바꿉니다.
+  const updatePlayer = useCallback(
+    (id, changes) => {
+      setFormationsByQuarter((prev) => {
+        if (!prev[activeQuarter]) return prev;
+        return {
+          ...prev,
+          [activeQuarter]: prev[activeQuarter].map((player) => (player.id === id ? { ...player, ...changes } : player)),
+        };
       });
     },
     [activeQuarter]
@@ -231,22 +269,16 @@ export const useFormationDrag = (referees) => {
         e.preventDefault();
       }
 
-      const draggedPlayer = formationRef.current.find((p) => p.id === currentDraggingId);
-      const isGK = draggedPlayer && draggedPlayer.position === 'GK';
-
-      const isTouch = e.type.startsWith('touch');
-      const clientX = isTouch ? e.touches[0].clientX : e.clientX;
-      const clientY = isTouch ? e.touches[0].clientY : e.clientY;
+      const point = getClientPoint(e);
 
       // [추가] 드래그 임계값(threshold) 로직
       // 사용자가 선수를 잡고 일정 거리 이상 움직였을 때만 드래그로 간주합니다.
       if (!isDraggingRef.current) {
         const startPos = startPositionRef.current;
         if (startPos) {
-          const dx = Math.abs(clientX - startPos.clientX);
-          const dy = Math.abs(clientY - startPos.clientY);
-          // 3px 이상 움직이면 드래그로 확정
-          if (dx > 3 || dy > 3) {
+          const dx = Math.abs(point.clientX - startPos.clientX);
+          const dy = Math.abs(point.clientY - startPos.clientY);
+          if (dx > DRAG_THRESHOLD_PX || dy > DRAG_THRESHOLD_PX) {
             isDraggingRef.current = true;
           } else {
             // 임계값 미만이면 아무것도 하지 않음 (스크롤 허용)
@@ -255,34 +287,9 @@ export const useFormationDrag = (referees) => {
         }
       }
 
-      const rect = pitchRef.getBoundingClientRect();
-      const rawX = ((clientX - rect.left) / rect.width) * 100;
-      const rawY = ((clientY - rect.top) / rect.height) * 100;
-
-      // [경계 계산 상수]
-      const ICON_HEIGHT_PX = 64;
-      const POSITION_TEXT_OFFSET_PX = 12;
-
-      const iconTopMarginPercent = ((ICON_HEIGHT_PX / 2 + POSITION_TEXT_OFFSET_PX) / rect.height) * 100;
-      const iconHalfWidthPercent = (ICON_HEIGHT_PX / 2 / rect.width) * 100;
-      const iconBottomMarginPercent = (ICON_HEIGHT_PX / 2 / rect.height) * 100;
-
-      // GK 영역 제한 상수 참조 및 경계 제한 계산
-      const dropMaxY = isGK ? 100 - iconBottomMarginPercent : SLOT_ZONES_BOUNDS.GK.minY - iconBottomMarginPercent;
-
-      const newX = Math.max(iconHalfWidthPercent, Math.min(100 - iconHalfWidthPercent, rawX));
-      const newY = Math.max(iconTopMarginPercent, Math.min(dropMaxY, rawY));
-
-      setFormationsByQuarter((prev) => {
-        const formationToUpdate = prev[activeQuarter];
-        if (!formationToUpdate) return prev; // 안전장치
-        const newFormation = formationToUpdate.map((player) =>
-          player.id === currentDraggingId ? { ...player, x: newX, y: newY } : player
-        );
-        return { ...prev, [activeQuarter]: newFormation };
-      });
+      updatePlayer(currentDraggingId, toPitchPosition(point, pitchRef));
     },
-    [draggingIdRef, pitchRef, formationRef, activeQuarter]
+    [pitchRef, updatePlayer]
   );
 
   // [핵심] 드래그 종료/드롭 처리 핸들러 (handleMouseUp)
@@ -314,108 +321,56 @@ export const useFormationDrag = (referees) => {
 
       if (!finalDraggingId || !initialPosition) return;
 
-      // 3. 드롭 좌표 계산
-      const clientX = event.type.startsWith('touch') ? event.changedTouches[0].clientX : event.clientX;
-      const clientY = event.type.startsWith('touch') ? event.changedTouches[0].clientY : event.clientY;
+      // 3. 드롭 위치와 구역 계산
+      const drop = toPitchPosition(getClientPoint(event), pitchRef);
+      const targetPosKey = findZoneKeyByCoordinates(drop.x, drop.y);
+      const originalPosKey = findZoneKeyByCoordinates(initialPosition.x, initialPosition.y);
+      const returnToStart = () => updatePlayer(finalDraggingId, { x: initialPosition.x, y: initialPosition.y });
 
-      const rect = pitchRef.getBoundingClientRect();
-      let dropX = ((clientX - rect.left) / rect.width) * 100;
-      let dropY = ((clientY - rect.top) / rect.height) * 100;
+      // 구역 밖에 놓으면 원래 위치로 되돌립니다.
+      if (!targetPosKey) {
+        returnToStart();
+        return;
+      }
 
-      // 4. 드롭 로직 전체 (경계 제한 및 교환/복귀)
-      const droppedPlayer = formationRef.current.find((p) => p.id === finalDraggingId);
-      const isDroppedPlayerGK = droppedPlayer && droppedPlayer.position === 'GK';
+      const otherPlayers = formationRef.current.filter((player) => player.id !== finalDraggingId);
 
-      const ICON_HEIGHT_PX = 64;
-      const POSITION_TEXT_OFFSET_PX = 12;
-      const iconTopMarginPercent = ((ICON_HEIGHT_PX / 2 + POSITION_TEXT_OFFSET_PX) / rect.height) * 100;
-      const iconBottomMarginPercent = (ICON_HEIGHT_PX / 2 / rect.height) * 100;
-      const ICON_WIDTH_PX = 64;
-      const iconHalfWidthPercent = (ICON_WIDTH_PX / 2 / rect.width) * 100;
+      // 4. 다른 선수 아이콘 위에 놓으면 자리를 바꿉니다.
+      const overlappingPlayer = otherPlayers.find(
+        (player) =>
+          player.position !== 'GK' &&
+          Math.abs(player.x - drop.x) < SWAP_THRESHOLD &&
+          Math.abs(player.y - drop.y) < SWAP_THRESHOLD
+      );
+      if (overlappingPlayer && originalPosKey) {
+        handlePlayerSwap(finalDraggingId, overlappingPlayer.id, targetPosKey, originalPosKey, initialPosition);
+        return;
+      }
 
-      const dropMaxY = isDroppedPlayerGK
-        ? 100 - iconBottomMarginPercent
-        : SLOT_ZONES_BOUNDS.GK.minY - iconBottomMarginPercent;
-
-      dropX = Math.max(iconHalfWidthPercent, Math.min(100 - iconHalfWidthPercent, dropX));
-      dropY = Math.max(iconTopMarginPercent, Math.min(dropMaxY, dropY));
-
-      const targetPosKey = findZoneKeyByCoordinates(dropX, dropY);
-
-      const TARGET_AREA_THRESHOLD = 5;
-      const targetPlayer = formationRef.current.find((player) => {
-        if (player.id === finalDraggingId) return false;
-        if (player.position === 'GK') return false;
-        const dx = Math.abs(player.x - dropX);
-        const dy = Math.abs(player.y - dropY);
-        return dx < TARGET_AREA_THRESHOLD && dy < TARGET_AREA_THRESHOLD;
-      });
-
-      const originalPosKey = initialPosition ? findZoneKeyByCoordinates(initialPosition.x, initialPosition.y) : null;
-
-      if (targetPlayer && targetPosKey && originalPosKey) {
-        // Case 1: 스왑 (아이콘 겹침)
-        handlePlayerSwap(finalDraggingId, targetPlayer.id, targetPosKey, originalPosKey, initialPosition);
-      } else if (targetPosKey) {
-        // Case 2: 구역 드롭
-        const occupyingPlayer = formationRef.current.find((p) => p.posKey === targetPosKey && p.id !== finalDraggingId);
-
-        if (occupyingPlayer && occupyingPlayer.position !== 'GK') {
-          // 2-1. 구역 점유 시 스왑
-          handlePlayerSwap(finalDraggingId, occupyingPlayer.id, targetPosKey, originalPosKey, initialPosition);
-        } else if (!occupyingPlayer) {
-          // 2-2. 빈 구역 이동
-          setFormationsByQuarter((prev) => ({
-            ...prev,
-            [activeQuarter]: prev[activeQuarter].map((player) =>
-              player.id === finalDraggingId
-                ? { ...player, x: dropX, y: dropY, position: targetPosKey, posKey: targetPosKey }
-                : player
-            ),
-          }));
-          console.log(`Player ID ${finalDraggingId} moved to empty zone ${targetPosKey}`);
-        } else {
-          // 2-3. GK 구역 등 이동 불가 -> 원래 위치 복귀
-          setFormationsByQuarter((prev) => ({
-            ...prev,
-            [activeQuarter]: prev[activeQuarter].map((player) =>
-              player.id === finalDraggingId ? { ...player, x: initialPosition.x, y: initialPosition.y } : player
-            ),
-          }));
-        }
+      // 5. 구역에 이미 선수가 있으면 자리를 바꾸고, 비어 있으면 그 위치로 옮깁니다.
+      const occupyingPlayer = otherPlayers.find((player) => player.posKey === targetPosKey);
+      if (!occupyingPlayer) {
+        updatePlayer(finalDraggingId, { ...drop, position: targetPosKey, posKey: targetPosKey });
+      } else if (occupyingPlayer.position === 'GK') {
+        returnToStart();
       } else {
-        // Case 3: 구역 밖 드롭 -> 원래 위치 복귀
-        setFormationsByQuarter((prev) => ({
-          ...prev,
-          [activeQuarter]: prev[activeQuarter].map((player) =>
-            player.id === finalDraggingId ? { ...player, x: initialPosition.x, y: initialPosition.y } : player
-          ),
-        }));
+        handlePlayerSwap(finalDraggingId, occupyingPlayer.id, targetPosKey, originalPosKey, initialPosition);
       }
     },
-    [handleMouseMove, pitchRef, handlePlayerSwap, activeQuarter] // 🔑 의존성 유지
+    [handleMouseMove, pitchRef, handlePlayerSwap, updatePlayer]
   );
 
   // [핵심] 드래그 시작 핸들러 (handleMouseDown)
   const handleMouseDown = useCallback(
     (e, id) => {
       const playerToDrag = formationRef.current.find((p) => p.id === id);
-      const isTouch = e.type.startsWith('touch');
-      const clientX = isTouch ? e.touches[0].clientX : e.clientX;
-      const clientY = isTouch ? e.touches[0].clientY : e.clientY;
-
-      if (playerToDrag && playerToDrag.position === 'GK') return;
-
-      console.log('Drag started for player ID:', id);
-      // 할당된 선수가 없으면 null이 출력됩니다.
-      console.log('DB Player ID:', playerToDrag?.dbPlayerId);
+      if (!playerToDrag || playerToDrag.position === 'GK') return;
 
       // 드래그 시작 시점의 화면 좌표(clientX, clientY)도 함께 저장합니다.
       startPositionRef.current = {
         x: playerToDrag.x,
         y: playerToDrag.y,
-        clientX: clientX,
-        clientY: clientY,
+        ...getClientPoint(e),
       };
 
       setDraggingId(id);
@@ -455,7 +410,6 @@ export const useFormationDrag = (referees) => {
     activeSlot,
     setPitchRef,
     handleMouseDown,
-    handlePlayerSwap,
     resetFormation,
     handleSlotClick,
     isDragClick,

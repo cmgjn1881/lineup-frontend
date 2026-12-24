@@ -1,0 +1,43 @@
+import { test, expect } from '@playwright/test';
+import { icons, login, mockApi } from './helpers';
+
+// 'test' 토큰은 만료된 것으로 처리하고, 재발급된 토큰만 통과시킵니다.
+const expireToken = async (page, { refreshFails = false } = {}) => {
+  const refreshes = [];
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return route.fallback();
+    if (new URL(request.url()).pathname === '/api/auth/refresh') {
+      refreshes.push(request.postDataJSON().refreshToken);
+      return refreshFails
+        ? route.fulfill({ status: 401, json: {} })
+        : route.fulfill({ json: { accessToken: 'new', refreshToken: 'new-refresh' } });
+    }
+    return request.headers().authorization === 'Bearer new'
+      ? route.fallback()
+      : route.fulfill({ status: 401, json: {} });
+  });
+  return refreshes;
+};
+
+test.beforeEach(async ({ page }) => {
+  await login(page);
+  await mockApi(page);
+});
+
+test('토큰이 만료되면 한 번만 재발급하고 하던 요청을 이어간다', async ({ page }) => {
+  const refreshes = await expireToken(page);
+  await page.goto('/#/teams/1/formation');
+  await expect(icons(page)).toHaveCount(11);
+  await icons(page).first().click();
+  await expect(page.getByText('선수1', { exact: true }).first()).toBeVisible();
+  expect(refreshes).toEqual(['test']);
+  expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBe('new');
+});
+
+test('재발급에 실패하면 로그인 화면으로 보낸다', async ({ page }) => {
+  await expireToken(page, { refreshFails: true });
+  await page.goto('/#/teams');
+  await expect(page.getByAltText('Lineup Maker Logo')).toBeVisible();
+  await expect(page.getByText('세션이 만료되어 자동으로 로그아웃되었습니다.')).toBeVisible();
+});

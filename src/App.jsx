@@ -1,6 +1,6 @@
 // src/App.jsx
 
-import React, { useRef } from 'react';
+import React, { lazy, Suspense, useEffect, useRef } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import { createHashRouter, RouterProvider, Outlet, Navigate, useLocation } from 'react-router-dom';
@@ -10,16 +10,25 @@ import TeamPage from './pages/TeamPage';
 import TeamDetailPage from './pages/TeamDetailPage';
 import PlayerListPage from './pages/PlayerListPage';
 import ProfilePage from './pages/ProfilePage';
-import FormationPage from './pages/FormationPage';
 import TeamRoute from './components/TeamRoute';
 import ScrollToTop from './components/ScrollToTop';
 import KakaoCallback from './pages/KakaoCallback';
 import Header from './components/common/Header';
 import HeaderActionsProvider from './context/HeaderActionsContext.jsx';
 import FooterNav from './components/common/FooterNav';
+import LoadingOverlay from './components/common/LoadingOverlay';
+import { loadFormationPage, preloadFormationPage } from './utils/loadFormationPage';
+
+// 로그인 화면에서는 필요 없으므로 별도 파일로 분리합니다.
+const FormationPage = lazy(loadFormationPage);
 
 const ProtectedRoute = ({ children }) => {
   const auth = useAuth();
+
+  useEffect(() => {
+    if (auth.isAuthenticated) preloadFormationPage();
+  }, [auth.isAuthenticated]);
+
   if (!auth.isAuthenticated) {
     return <Navigate to="/" replace />;
   }
@@ -30,7 +39,11 @@ const TeamDetailWrapper = () => <TeamRoute>{(team, teamId) => <TeamDetailPage te
 
 const PlayerListWrapper = () => <TeamRoute>{(team, teamId) => <PlayerListPage team={team} teamId={teamId} />}</TeamRoute>;
 
-const FormationWrapper = () => <TeamRoute>{(team, teamId) => <FormationPage team={team} teamId={teamId} />}</TeamRoute>;
+const FormationWrapper = () => (
+  <Suspense fallback={<LoadingOverlay isActive mainText="포메이션 준비 중..." subText="잠시만 기다려주세요." />}>
+    <TeamRoute>{(team, teamId) => <FormationPage team={team} teamId={teamId} />}</TeamRoute>
+  </Suspense>
+);
 
 const AuthRedirect = () => {
   const auth = useAuth();

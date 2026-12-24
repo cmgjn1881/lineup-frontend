@@ -7,6 +7,7 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import { Users, Loader2, Plus, Edit, CircleX } from 'lucide-react';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import PlayerFormModal from '../components/PlayerFormModal';
+import { compareByPosition } from '../utils/positions';
 
 const POSITION_COLORS = {
   FW: 'text-red-600', // 공격수 - 빨강
@@ -151,24 +152,9 @@ const PlayerListPage = ({ team, teamId }) => {
   }, [teamId, fetchPlayers]);
 
   const teamName = team.name;
-  //const isEditMode = !!initialFormData?.id; // 수정 모드 여부
   const playerCount = players.length;
 
-  // 포지션별 순서를 정의합니다.
-  const positionOrder = {
-    GK: 4,
-    DF: 3,
-    MF: 2,
-    FW: 1,
-    // 기타 포지션은 가장 뒤로
-  };
-
-  const sortedPlayers = [...players].sort((a, b) => {
-    const orderA = positionOrder[a.position] || 99;
-    const orderB = positionOrder[b.position] || 99;
-
-    return orderA - orderB; // 포지션 순서대로 오름차순 정렬
-  });
+  const sortedPlayers = [...players].sort(compareByPosition);
 
   return (
     // 💡 [수정] main 태그가 스크롤을 담당하므로, 여기서는 overflow-y-auto를 제거합니다.

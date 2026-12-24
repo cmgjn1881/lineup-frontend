@@ -5,7 +5,7 @@ import FootballPitch from '../components/FootballPitch';
 import PlayerIcon from '../components/PlayerIcon';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import PlayerListPanel from '../components/PlayerListPanel';
-import { RotateCcw, List, Download, Share2, PanelRightOpen, X, Loader2 } from 'lucide-react';
+import { RotateCcw, List, Download, Share2, PanelRightOpen, X } from 'lucide-react';
 import TrophyIcon from '../assets/TrophyIcon.svg';
 import { useApiClient } from '../api/ApiClient';
 import PlayerListModal from '../components/PlayerListModal';
@@ -15,10 +15,11 @@ import FormationNameModal from '../components/FormationNameModal';
 import FormationLoadModal from '../components/FormationLoadModal';
 import PlayerDetailModal from '../components/PlayerDetailModal';
 import ShareFormationModal from '../components/ShareFormationModal.jsx';
-import * as htmlToImage from 'html-to-image';
 import PlayerQuarterStatusPanel from '../components/PlayerQuarterStatusPanel';
+import { compareByPosition } from '../utils/positions';
 import { usePageNavigation } from '../hooks/usePageNavigation.js';
 import { useFormationManager } from '../hooks/useFormationManager.js';
+import { useFormationShare } from '../hooks/useFormationShare.js';
 import toast from 'react-hot-toast';
 import LoadingOverlay from '../components/common/LoadingOverlay.jsx';
 
@@ -53,8 +54,6 @@ const FormationPage = ({ team, teamId }) => {
   const [isPlayerDetailModalOpen, setIsPlayerDetailModalOpen] = useState(false);
   const [selectedPlayerSlot, setSelectedPlayerSlot] = useState(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const [isSharing, setIsSharing] = useState(false);
-  const [capturingQuarter, setCapturingQuarter] = useState(null); // << 이 줄을 추가하세요.
 
   // 포메이션 초기화 시 실행될 콜백
   const onResetConfirm = () => {
@@ -96,6 +95,13 @@ const FormationPage = ({ team, teamId }) => {
     teamPlayers,
     referees,
     setReferees,
+  });
+
+  const teamName = team.name;
+  const { isSharing, capturingQuarter, shareQuarters } = useFormationShare({
+    teamName,
+    pitchElement: pitchRef,
+    setActiveQuarter,
   });
 
   // 패널이 열렸을 때 배경 스크롤을 막는 useEffect
@@ -152,8 +158,6 @@ const FormationPage = ({ team, teamId }) => {
     };
   }, [setActions, handleLoad]);
 
-  const teamName = team.name;
-
   const handleCloseLoadModal = () => {
     setIsLoadModalOpen(false);
     setLoadError(null);
@@ -202,15 +206,6 @@ const FormationPage = ({ team, teamId }) => {
     handleSlotClick(selectedPlayerSlot.id, selectedPlayerSlot.posKey);
   };
 
-  // 정렬을 위한 포지션 순서 정의 (FW: 1, GK: 4)
-  const positionSortOrder = {
-    FW: 1,
-    MF: 2,
-    DF: 3,
-    GK: 4,
-    // 이외의 포지션은 가장 뒤로
-  };
-
   // [핵심 수정] 현재 "활성화된 쿼터"에 배정된 선수 ID 목록 생성
   const assignedPlayerIds = (formationsByQuarter[activeQuarter] || [])
     .map((player) => player.dbPlayerId) // dbPlayerId 목록 추출
@@ -221,121 +216,11 @@ const FormationPage = ({ team, teamId }) => {
     .filter(
       (player) => !assignedPlayerIds.includes(player.id) // player.id는 dbPlayerId와 동일
     )
-    // [핵심 추가] 포지션 순서에 따라 정렬
-    .sort((a, b) => {
-      // a와 b 선수의 포지션 순서 값을 가져옵니다. (없으면 99로 밀어냄)
-      const orderA = positionSortOrder[a.position] || 99;
-      const orderB = positionSortOrder[b.position] || 99;
+    .sort(compareByPosition);
 
-      // 포지션 순서가 다르면 순서대로 정렬합니다. (1이 2보다 먼저 오도록)
-      if (orderA !== orderB) {
-        return orderA - orderB;
-      }
-    });
-
-  const handleShare = async (quartersToShare) => {
-    // quartersToShare는 ['1', '3']과 같은 배열입니다.
-    // 1. 모달을 닫고, 이미지 생성 시작을 알립니다.
+  const handleShare = (quarters) => {
     setIsShareModalOpen(false);
-    setIsSharing(true);
-    toast.loading('이미지 생성 중...');
-
-    // 캡처 전, 심판 이름이 비어있으면 공백으로 임시 설정
-    const originalReferees = { ...referees };
-    const tempReferees = { ...referees };
-    let changed = false;
-    for (const q of quartersToShare) {
-      if (!tempReferees[q]?.trim()) {
-        tempReferees[q] = ' ';
-        changed = true;
-      }
-    }
-    if (changed) {
-      setReferees(tempReferees);
-    }
-
-    const images = [];
-    // useFormationDrag 훅에서 가져온 pitchRef를 사용합니다.
-    // 이 ref는 FootballPitch 컴포넌트를 가리킵니다.
-    const pitchElement = pitchRef;
-
-    if (!pitchElement) {
-      toast.error('오류: 이미지 생성 대상을 찾을 수 없습니다.');
-      setIsSharing(false);
-      return;
-    }
-
-    // ⭐️ 핵심 로직: for...of 루프를 사용하여 선택된 쿼터를 하나씩 순차적으로 처리합니다.
-    for (const quarter of quartersToShare) {
-      // 2. 이미지로 만들 쿼터의 포메이션이 화면에 그려지도록 activeQuarter 상태를 변경합니다.
-      setActiveQuarter(Number(quarter));
-      setCapturingQuarter(quarter); // << 이미지 캡처 직전에 상태 설정
-
-      // 3. React가 DOM을 다시 그릴 때까지 잠시 기다립니다. (매우 중요!)
-      // 이 지연 시간이 없으면, 화면이 바뀌기 전에 이미지를 캡처하여 잘못된 이미지가 생성될 수 있습니다.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      // 4. html-to-image 라이브러리를 사용하여 현재 보이는 pitchElement를 이미지 데이터(Blob)로 변환합니다.
-      try {
-        const imageBlob = await htmlToImage.toBlob(pitchElement, {
-          quality: 0.95,
-          // 경기장 배경색과 유사하게 지정하여 이미지의 빈 공간이 투명하게 나오지 않도록 합니다.
-          backgroundColor: '#0A1F0C',
-        });
-        // 5. 생성된 이미지 데이터를 파일 객체로 만들어 배열에 추가합니다.
-        images.push(new File([imageBlob], `formation_Q${quarter}.png`, { type: 'image/png' }));
-      } catch (error) {
-        console.error(`쿼터 ${quarter} 이미지 생성 실패:`, error);
-        toast.error(`쿼터 ${quarter} 이미지 생성에 실패했습니다.`);
-      }
-    }
-
-    setCapturingQuarter(null); // << 루프가 끝난 후 상태 초기화
-    // 캡처 후, 원래 심판 이름으로 복원
-    if (changed) {
-      setReferees(originalReferees);
-    }
-    toast.dismiss(); // 로딩 중 토스트 메시지를 닫습니다.
-
-    // 6. 생성된 이미지들을 공유합니다.
-    if (images.length > 0) {
-      // 6-1. 모바일 환경 등 Web Share API를 지원하는 경우
-      if (navigator.share && navigator.canShare({ files: images })) {
-        try {
-          await navigator.share({
-            files: images,
-            title: `${teamName} 포메이션`,
-            text: `[${teamName}] 포메이션을 확인하세요.`,
-          });
-        } catch (error) {
-          // 사용자가 공유를 취소한 경우(AbortError)는 오류로 처리하지 않습니다.
-          if (error.name !== 'AbortError') {
-            toast.error('공유에 실패했습니다.');
-          }
-        }
-      } else {
-        // 6-2. Web Share API를 지원하지 않는 경우 (PC 브라우저 등)
-        // 생성된 이미지를 하나씩 다운로드하도록 합니다.
-        toast('이미지를 다운로드합니다.');
-        // 💡 [수정] forEach 대신 for...of 루프와 시간 지연을 사용하여 다운로드 안정성을 높입니다.
-        for (const file of images) {
-          const link = document.createElement('a');
-          link.href = URL.createObjectURL(file);
-          link.download = file.name;
-          document.body.appendChild(link);
-          link.click();
-
-          // 💡 [추가] 브라우저가 다운로드를 처리할 시간을 주기 위해 setTimeout을 사용합니다.
-          setTimeout(() => {
-            document.body.removeChild(link);
-            URL.revokeObjectURL(link.href);
-          }, 100);
-        }
-      }
-    }
-
-    // 7. 모든 과정이 끝나면 로딩 상태를 해제합니다.
-    setIsSharing(false);
+    shareQuarters(quarters);
   };
 
   return (
@@ -428,10 +313,9 @@ const FormationPage = ({ team, teamId }) => {
                 type="text"
                 value={referees[activeQuarter] || ''}
                 onChange={(e) => setReferees((prev) => ({ ...prev, [activeQuarter]: e.target.value }))}
-                placeholder="이름 입력"
+                placeholder={capturingQuarter ? '' : '이름 입력'} // 이미지에 안내 문구가 찍히지 않게 합니다.
                 maxLength="4"
                 className="bg-transparent text-white text-xs w-12 border-b border-gray-500 focus:outline-none focus:border-white transition-colors"
-                // 이미지 캡처 시 placeholder가 보이지 않도록, 캡처 중에는 비활성화합니다.
                 disabled={!!capturingQuarter}
               />
             </div>

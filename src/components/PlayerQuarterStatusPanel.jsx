@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { UserCheck } from 'lucide-react';
+import { compareByPosition } from '../utils/positions';
 
 // 💡 [추가] 포지션별 색상 정의
 const POSITION_COLORS = {
@@ -9,14 +10,6 @@ const POSITION_COLORS = {
   MF: 'text-green-400',
   DF: 'text-blue-400',
   GK: 'text-yellow-400',
-};
-
-// 💡 [추가] 포지션 정렬 순서 정의 (FW > MF > DF > GK)
-const POSITION_SORT_ORDER = {
-  FW: 1,
-  MF: 2,
-  DF: 3,
-  GK: 4,
 };
 
 const PlayerQuarterStatusPanel = ({ formationsByQuarter, teamPlayers, isOpen }) => {
@@ -59,9 +52,7 @@ const PlayerQuarterStatusPanel = ({ formationsByQuarter, teamPlayers, isOpen }) 
           return b.quarters.length - a.quarters.length;
         }
         // 2. 쿼터 수가 같으면 포지션 순서에 따라 정렬 (2차 정렬 기준)
-        const orderA = POSITION_SORT_ORDER[a.position] || 99;
-        const orderB = POSITION_SORT_ORDER[b.position] || 99;
-        return orderA - orderB;
+        return compareByPosition(a, b);
       });
   }, [formationsByQuarter, teamPlayers]);
 

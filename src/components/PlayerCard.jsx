@@ -1,5 +1,6 @@
 import React from 'react';
 import playercardIcon from '../assets/playercardIcon.svg';
+import { getPositionGroup } from '../utils/positions';
 
 // PlayerListPanel에서 스타일 관련 상수를 이 파일로 이동합니다.
 const POSITION_STYLES = {
@@ -34,22 +35,7 @@ const PlayerCard = ({ player, onPlayerClick }) => {
   // 카드 너비와 스타일을 컴포넌트 내부에서 정의합니다.
   const ITEM_WIDTH = 'w-24';
 
-  // 💡 [수정] 여러 공격수 포지션을 'FW' 스타일로 통합하여 처리합니다.
-  const FORWARD_POSITIONS = ['ST', 'CF', 'LF', 'RF', 'RW', 'LW', 'LS', 'RS'];
-  let styleKey = player.position;
-  if (FORWARD_POSITIONS.includes(player.position) || player.position === 'FW') {
-    styleKey = 'FW';
-  }
-  let MIDDLE_POSITIONS = ['CM', 'LCM', 'RCM', 'CDM', 'LDM', 'RDM', 'CAM', 'LAM', 'RAM', 'LM', 'RM'];
-  if (MIDDLE_POSITIONS.includes(player.position) || player.position === 'MF') {
-    styleKey = 'MF';
-  }
-  let DEFENDER_POSITIONS = ['CB', 'LCB', 'RCB', 'LWB', 'RWB', 'LB', 'RB'];
-  if (DEFENDER_POSITIONS.includes(player.position) || player.position === 'DF') {
-    styleKey = 'DF';
-  }
-
-  const styles = POSITION_STYLES[styleKey] || POSITION_STYLES.default;
+  const styles = POSITION_STYLES[getPositionGroup(player.position)] || POSITION_STYLES.default;
 
   return (
     <div
