@@ -9,7 +9,8 @@ export const useFormationManager = ({
   isDirty,
   formationsByQuarter,
   loadFormation,
-  resetIsDirty,
+  markAsSaved,
+  markAsUnsaved,
   setConfirmDialog,
   teamPlayers,
   referees,
@@ -99,7 +100,7 @@ export const useFormationManager = ({
       }
       setCurrentFormationName(nameToDisplay);
       setNewFormationName('');
-      resetIsDirty();
+      markAsSaved();
     } catch (error) {
       toast.error('포메이션 처리(저장/수정)에 실패했습니다.');
       console.error(error);
@@ -116,6 +117,11 @@ export const useFormationManager = ({
       onConfirm: async () => {
         try {
           await api.deleteFormation(formationId);
+          // 편집 중이던 포메이션을 삭제했다면, 다음 저장은 새로 저장되도록 연결을 끊습니다.
+          if (formationId === editingFormationId) {
+            resetFormationName();
+            markAsUnsaved();
+          }
           toast.success(`포메이션 "${formationName}"이(가) 성공적으로 삭제되었습니다.`);
           handleLoad();
         } catch (error) {
@@ -136,19 +142,9 @@ export const useFormationManager = ({
       try {
         const response = await api.getFormationDetail(formationId);
         const detailedFormation = response.data;
-        loadFormation(detailedFormation.placements, teamPlayers);
-
-        if (detailedFormation.referees && typeof detailedFormation.referees === 'object') {
-          setReferees({
-            1: '',
-            2: '',
-            3: '',
-            4: '',
-            ...detailedFormation.referees,
-          });
-        } else {
-          setReferees({ 1: '', 2: '', 3: '', 4: '' });
-        }
+        const loadedReferees = { 1: '', 2: '', 3: '', 4: '', ...detailedFormation.referees };
+        loadFormation(detailedFormation.placements, teamPlayers, loadedReferees);
+        setReferees(loadedReferees);
 
         setEditingFormationId(formationId);
         setCurrentFormationName(detailedFormation.name);

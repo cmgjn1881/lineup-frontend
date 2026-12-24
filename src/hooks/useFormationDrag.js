@@ -1,6 +1,6 @@
 // src/hooks/useFormationDrag.js
 
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 // 💡 constants는 FormationPage와 동일한 경로에서 import해야 합니다.
 import { SLOT_ZONES_BOUNDS, findZoneKeyByCoordinates, POSITIONS, DEFAULT_PLAYERS } from '../utils/formationConstants';
 
@@ -18,7 +18,22 @@ const calculateInitialFormation = () => {
   });
 };
 
-export const useFormationDrag = () => {
+// 저장 여부 비교용 스냅샷을 만듭니다.
+// 쿼터 탭을 눌러 보기만 해도 기본 포메이션이 생성되므로, 기본 상태 그대로인 쿼터는 제외합니다.
+const serializeQuarter = (formation) => JSON.stringify(formation.map((p) => [p.dbPlayerId, p.x, p.y]));
+const DEFAULT_QUARTER = serializeQuarter(calculateInitialFormation());
+
+const createSnapshot = (formationsByQuarter, referees) =>
+  JSON.stringify({
+    quarters: Object.entries(formationsByQuarter)
+      .map(([quarter, formation]) => [quarter, serializeQuarter(formation)])
+      .filter(([, serialized]) => serialized !== DEFAULT_QUARTER),
+    referees: [1, 2, 3, 4].map((quarter) => (referees[quarter] || '').trim()),
+  });
+
+const EMPTY_SNAPSHOT = createSnapshot({}, {});
+
+export const useFormationDrag = (referees) => {
   // 1. 상태 및 Ref 정의
   const [initialFormation] = useState(calculateInitialFormation);
   const [formationsByQuarter, setFormationsByQuarter] = useState({
@@ -28,15 +43,28 @@ export const useFormationDrag = () => {
   const [draggingId, setDraggingId] = useState(null);
   const [activeSlot, setActiveSlot] = useState(null);
   const [pitchRef, setPitchRef] = useState(null);
-  const [isDirty, setIsDirty] = useState(false);
+  // 마지막으로 저장하거나 불러온 상태
+  const [savedSnapshot, setSavedSnapshot] = useState(EMPTY_SNAPSHOT);
 
   const draggingIdRef = useRef(null);
   const isDraggingRef = useRef(false);
   const startPositionRef = useRef(null);
   const formationRef = useRef(formationsByQuarter, activeQuarter);
 
-  const resetIsDirty = useCallback(() => {
-    setIsDirty(false);
+  const currentSnapshot = useMemo(
+    () => createSnapshot(formationsByQuarter, referees),
+    [formationsByQuarter, referees]
+  );
+  const isDirty = currentSnapshot !== savedSnapshot;
+
+  // 현재 상태를 '저장됨'으로 표시합니다.
+  const markAsSaved = useCallback(() => {
+    setSavedSnapshot(currentSnapshot);
+  }, [currentSnapshot]);
+
+  // 저장본이 삭제된 경우처럼, 현재 상태를 '저장된 적 없음'으로 표시합니다.
+  const markAsUnsaved = useCallback(() => {
+    setSavedSnapshot(EMPTY_SNAPSHOT);
   }, []);
 
   // ⭐️ [개선 제안] 쿼터 변경 및 자동 생성 로직
@@ -51,10 +79,6 @@ export const useFormationDrag = () => {
     });
     setActiveQuarter(quarter); // 활성 쿼터를 변경합니다.
   }, []);
-  useEffect(() => {
-    const isDirty = JSON.stringify(formationsByQuarter) !== JSON.stringify({ 1: initialFormation });
-    setIsDirty(isDirty);
-  }, [formationsByQuarter, initialFormation]);
 
   useEffect(() => {
     formationRef.current = formationsByQuarter[activeQuarter] || [];
@@ -62,7 +86,7 @@ export const useFormationDrag = () => {
 
   // [핵심 추가] 외부에서 포메이션 데이터를 받아 상태를 업데이트하는 함수
   const loadFormation = useCallback(
-    (loadedPlacements, allPlayers) => {
+    (loadedPlacements, allPlayers, loadedReferees) => {
       // 1. 쿼터별로 그룹화할 객체 초기화
       const newFormationsByQuarter = {};
 
@@ -97,8 +121,8 @@ export const useFormationDrag = () => {
       // 5. 그룹화된 객체로 상태 업데이트
       setFormationsByQuarter(newFormationsByQuarter);
 
-      // [추가] 불러오기가 완료되면 isDirty 상태를 false로 초기화합니다.
-      resetIsDirty();
+      // 불러온 상태를 저장된 상태로 기록하여, 이후 변경 사항만 감지합니다.
+      setSavedSnapshot(createSnapshot(newFormationsByQuarter, loadedReferees));
 
       // 6. 불러온 후 첫 번째 쿼터를 활성화
       const firstQuarter = Object.keys(newFormationsByQuarter)[0] || 1;
@@ -106,7 +130,7 @@ export const useFormationDrag = () => {
 
       console.log('✅ 포메이션 로드 완료 (쿼터별 그룹화):', newFormationsByQuarter);
     },
-    [resetIsDirty]
+    []
   );
 
   // 2. 💡 [추가] 슬롯 클릭 및 배정 핸들러
@@ -122,6 +146,9 @@ export const useFormationDrag = () => {
 
     setActiveSlot((prev) => (prev?.id === id ? null : { id, posKey }));
   }, []);
+
+  // 드래그 직후 발생하는 click 이벤트를 실제 클릭과 구분할 때 사용합니다.
+  const isDragClick = useCallback(() => isDraggingRef.current, []);
 
   const handleAssignPlayer = useCallback(
     (slotId, player) => {
@@ -282,10 +309,8 @@ export const useFormationDrag = () => {
       window.removeEventListener('touchmove', handleMouseMove);
       window.removeEventListener('touchend', handleMouseUp);
 
-      // [추가] 드래그가 아닌 단순 클릭이었는지 확인하고 콘솔에 로그를 출력합니다.
-      if (!wasDragging) {
-        console.log('Player icon clicked (not dragged)');
-      }
+      // 드래그가 아닌 단순 클릭/탭이면 위치를 바꾸지 않습니다.
+      if (!wasDragging) return;
 
       if (!finalDraggingId || !initialPosition) return;
 
@@ -418,7 +443,7 @@ export const useFormationDrag = () => {
   const resetFormation = useCallback(() => {
     setFormationsByQuarter({ 1: initialFormation }); // 1쿼터만 있는 초기 객체로 리셋
     setActiveQuarter(1); // 활성 쿼터도 1로 리셋
-    // isDirty는 useEffect에 의해 자동으로 false로 변경됩니다.
+    setSavedSnapshot(EMPTY_SNAPSHOT);
   }, [initialFormation]);
 
   return {
@@ -433,9 +458,11 @@ export const useFormationDrag = () => {
     handlePlayerSwap,
     resetFormation,
     handleSlotClick,
+    isDragClick,
     handleAssignPlayer,
     isDirty,
     loadFormation,
-    resetIsDirty,
+    markAsSaved,
+    markAsUnsaved,
   };
 };

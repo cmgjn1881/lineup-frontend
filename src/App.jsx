@@ -3,7 +3,7 @@
 import React, { useRef } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
-import { createHashRouter, RouterProvider, Outlet, Navigate, useParams, useLocation, Link } from 'react-router-dom';
+import { createHashRouter, RouterProvider, Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/useAuth';
 import LoginPage from './pages/LoginPage';
 import TeamPage from './pages/TeamPage';
@@ -11,6 +11,7 @@ import TeamDetailPage from './pages/TeamDetailPage';
 import PlayerListPage from './pages/PlayerListPage';
 import ProfilePage from './pages/ProfilePage';
 import FormationPage from './pages/FormationPage';
+import TeamRoute from './components/TeamRoute';
 import ScrollToTop from './components/ScrollToTop';
 import KakaoCallback from './pages/KakaoCallback';
 import Header from './components/common/Header';
@@ -25,20 +26,11 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
-const TeamDetailWrapper = () => {
-  const { teamId } = useParams();
-  return <TeamDetailPage teamId={teamId} />;
-};
+const TeamDetailWrapper = () => <TeamRoute>{(team, teamId) => <TeamDetailPage team={team} teamId={teamId} />}</TeamRoute>;
 
-const PlayerListWrapper = () => {
-  const { teamId } = useParams();
-  return <PlayerListPage teamId={teamId} />;
-};
+const PlayerListWrapper = () => <TeamRoute>{(team, teamId) => <PlayerListPage team={team} teamId={teamId} />}</TeamRoute>;
 
-const FormationWrapper = () => {
-  const { teamId } = useParams();
-  return <FormationPage teamId={teamId} />;
-};
+const FormationWrapper = () => <TeamRoute>{(team, teamId) => <FormationPage team={team} teamId={teamId} />}</TeamRoute>;
 
 const AuthRedirect = () => {
   const auth = useAuth();

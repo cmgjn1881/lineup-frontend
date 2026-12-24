@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { useLocation } from 'react-router-dom';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { Users, Loader2, Plus, Edit, CircleX } from 'lucide-react';
@@ -16,10 +15,8 @@ const POSITION_COLORS = {
   GK: 'text-yellow-500', // 골키퍼 - 노랑
 };
 
-const PlayerListPage = ({ teamId }) => {
+const PlayerListPage = ({ team, teamId }) => {
   const api = useApiClient();
-  const location = useLocation();
-  const team = location.state?.team;
 
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -153,11 +150,7 @@ const PlayerListPage = ({ teamId }) => {
     }
   }, [teamId, fetchPlayers]);
 
-  if (!teamId || !team?.name) {
-    return <div className="p-4 text-red-500">유효하지 않은 팀 정보입니다.</div>;
-  }
-
-  const teamName = team.name || `팀 ID ${teamId}`;
+  const teamName = team.name;
   //const isEditMode = !!initialFormData?.id; // 수정 모드 여부
   const playerCount = players.length;
 
