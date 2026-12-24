@@ -7,6 +7,7 @@ import { useApiClient } from '../api/ApiClient';
 import { useAuth } from '../context/useAuth';
 import SignupForm from './SignupForm';
 import KakaoLoginButton from '../components/KakaoLoginButton';
+import InstallGuide from '../components/InstallGuide';
 import mainLogo from '../assets/mainlogo.svg';
 import mainText from '../assets/MainText.png';
 
@@ -94,6 +95,8 @@ const LoginPage = () => {
         {/* 💡 카카오 로그인 버튼 렌더링 */}
         <KakaoLoginButton />
       </div>
+      {/* 기기별 앱 설치/홈 화면 추가 안내 */}
+      <InstallGuide />
     </div>
   );
 };
