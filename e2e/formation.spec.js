@@ -1,0 +1,208 @@
+import { test, expect } from '@playwright/test';
+import {
+  button, dragIcon, expectLeaveWarning, expectLeavesFreely, getSlots, iconCenter, icons, loadSavedFormation, login,
+  mockApi, openFormation,
+} from './helpers';
+
+// getSlots/icons의 순서: 5 = RCM, 6 = CDM, 7 = LCM
+const RCM = 5;
+const CDM = 6;
+const LCM = 7;
+
+let calls;
+
+test.beforeEach(async ({ page }) => {
+  calls = await mockApi(page);
+  await login(page);
+  await openFormation(page);
+});
+
+const saveAs = async (page, name) => {
+  await button(page, '포메이션 저장').click();
+  await page.getByPlaceholder('예: 공격형 4-3-3').fill(name);
+  await button(page, '저장').click();
+  await expect(page.getByText(new RegExp(`"${name}".*성공적으로 (저장|수정)되었습니다`))).toBeVisible();
+};
+
+const deleteLoadedFormation = async (page) => {
+  await button(page, '포메이션 불러오기').click();
+  await button(page, '포메이션 삭제').click();
+  await button(page, '삭제').click();
+  await expect(page.getByText('저장된 포메이션이 없습니다.')).toBeVisible();
+  await button(page, '닫기').click();
+};
+
+test.describe('선수 탭과 드래그', () => {
+  test('빈 자리를 탭하면 위치는 그대로이고 선수 배정 창이 열린다', async ({ page }) => {
+    const before = await getSlots(page);
+    // 아이콘 가장자리를 눌러도 움직이지 않아야 합니다.
+    const box = await icons(page).nth(RCM).boundingBox();
+    await page.mouse.click(box.x + 4, box.y + box.height - 6);
+
+    await expect(page.getByText('포지션 선수 배정')).toBeVisible();
+    expect(await getSlots(page)).toEqual(before);
+  });
+
+  test('빈 자리를 드래그하면 위치만 바뀐다', async ({ page }) => {
+    const from = await iconCenter(page, CDM);
+    await dragIcon(page, CDM, { x: from.x, y: from.y - 90 });
+
+    await expect.poll(async () => (await getSlots(page))[CDM].position).toBe('CM');
+    await expect(page.getByText('포지션 선수 배정')).toBeHidden();
+  });
+
+  test('배정된 선수를 드래그하면 수정 창이 뜨지 않고, 탭하면 뜬다', async ({ page }) => {
+    await loadSavedFormation(page);
+    const from = await iconCenter(page, CDM);
+    await dragIcon(page, CDM, { x: from.x, y: from.y - 90 });
+
+    await expect.poll(async () => (await getSlots(page))[CDM].position).toBe('CM');
+    await expect(page.getByText('선수 정보')).toBeHidden();
+
+    await icons(page).nth(CDM).click();
+    await expect(page.getByText('선수 정보')).toBeVisible();
+  });
+
+  test('다른 선수 위로 드래그하면 자리를 바꾼다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await dragIcon(page, RCM, await iconCenter(page, LCM));
+
+    await expect.poll(async () => (await getSlots(page))[RCM].position).toBe('LCM');
+    expect((await getSlots(page))[LCM].position).toBe('RCM');
+    await expect(page.getByText('선수 정보')).toBeHidden();
+  });
+});
+
+test.describe('저장하지 않은 변경사항 경고', () => {
+  test('아무것도 바꾸지 않으면 경고하지 않는다', async ({ page }) => {
+    await expectLeavesFreely(page);
+  });
+
+  test('다른 쿼터를 보기만 하면 경고하지 않는다', async ({ page }) => {
+    await button(page, '2Q').click();
+    await expectLeavesFreely(page);
+  });
+
+  test('불러오기만 하면 경고하지 않는다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await expectLeavesFreely(page);
+  });
+
+  test('선수를 옮기면 경고한다', async ({ page }) => {
+    const from = await iconCenter(page, CDM);
+    await dragIcon(page, CDM, { x: from.x, y: from.y - 90 });
+    await expectLeaveWarning(page);
+  });
+
+  test('심판 이름만 바꿔도 경고한다', async ({ page }) => {
+    await page.getByPlaceholder('이름 입력').fill('박심판');
+    await expectLeaveWarning(page);
+  });
+
+  test('저장하면 경고하지 않는다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await page.getByPlaceholder('이름 입력').fill('박심판');
+    await saveAs(page, '새 이름');
+
+    expect(calls).toContain('PUT /api/formation/7');
+    await expectLeavesFreely(page);
+  });
+
+  test('초기화하면 경고하지 않는다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await button(page, '포메이션 초기화').click();
+    await button(page, '초기화').click();
+    await expect(icons(page).nth(CDM)).toContainText('PLAYER');
+    await expectLeavesFreely(page);
+  });
+});
+
+test('새로 저장한 포메이션을 다시 저장하면 새로 만들지 않고 수정한다', async ({ page }) => {
+  await loadSavedFormation(page);
+  await deleteLoadedFormation(page);
+  await saveAs(page, '첫 저장');
+  await page.getByPlaceholder('이름 입력').fill('박심판');
+  await saveAs(page, '두 번째 저장');
+
+  const saves = calls.filter((call) => /^(POST|PUT) /.test(call));
+  expect(saves).toEqual(['POST /api/formation', expect.stringMatching(/^PUT \/api\/formation\/\d+$/)]);
+});
+
+test.describe('저장 창의 포메이션 이름', () => {
+  const openSaveModal = async (page) => {
+    await button(page, '포메이션 저장').click();
+    return page.getByPlaceholder('예: 공격형 4-3-3');
+  };
+
+  test('불러온 포메이션은 이름이 채워져 있어 바로 저장할 수 있다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await expect(await openSaveModal(page)).toHaveValue('저장된 전술');
+
+    await button(page, '저장').click();
+    await expect(page.getByText(/"저장된 전술".*성공적으로 수정되었습니다/)).toBeVisible();
+    expect(calls).toContain('PUT /api/formation/7');
+  });
+
+  test('이름을 고치다 취소하면 원래 이름으로 돌아온다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await (await openSaveModal(page)).fill('고치던 이름');
+    await button(page, '취소').click();
+    await expect(await openSaveModal(page)).toHaveValue('저장된 전술');
+  });
+
+  test('이름을 바꿔 저장하면 다음에는 바뀐 이름이 채워진다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await saveAs(page, '바꾼 이름');
+    await expect(await openSaveModal(page)).toHaveValue('바꾼 이름');
+  });
+
+  test('저장본이 없는 새 포메이션은 비어 있다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await deleteLoadedFormation(page);
+    await expect(await openSaveModal(page)).toHaveValue('');
+  });
+});
+
+test.describe('불러온 포메이션을 삭제한 뒤', () => {
+  test('저장하면 새 포메이션으로 저장한다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await deleteLoadedFormation(page);
+    await saveAs(page, '다시 저장');
+
+    expect(calls).toContain('POST /api/formation');
+    expect(calls.filter((call) => call.startsWith('PUT'))).toEqual([]);
+  });
+
+  test('저장하지 않고 나가면 경고한다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await deleteLoadedFormation(page);
+    await expectLeaveWarning(page);
+  });
+});
+
+test.describe('이미지 공유', () => {
+  test('공유 창을 다시 열면 이전 선택이 남지 않는다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await button(page, '포메이션 공유').click();
+    await page.getByLabel('1쿼터').check();
+    await button(page, '취소').click();
+
+    await button(page, '포메이션 공유').click();
+    await expect(page.getByLabel('1쿼터')).not.toBeChecked();
+  });
+
+  test('선택한 쿼터의 이미지를 만들고, 이후 경고하지 않는다', async ({ page }) => {
+    await loadSavedFormation(page);
+    // 공유 기능이 없는 PC 브라우저처럼 다운로드로 처리되게 합니다.
+    await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }));
+    await button(page, '포메이션 공유').click();
+    await page.getByLabel('1쿼터').check();
+
+    const download = page.waitForEvent('download');
+    await button(page, '공유').click();
+    expect((await download).suggestedFilename()).toBe('formation_Q1.png');
+
+    await expect(page.getByText('포메이션 이미지 생성 중...')).toBeHidden();
+    await expectLeavesFreely(page);
+  });
+});

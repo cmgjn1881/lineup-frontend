@@ -29,3 +29,7 @@ dist-ssr
 .env.production
 .vite/
 /coverage
+
+# Playwright
+test-results/
+playwright-report/

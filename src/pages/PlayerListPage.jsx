@@ -254,15 +254,17 @@ const PlayerListPage = ({ team, teamId }) => {
           </div>
         </>
       )}
-      {/* 선수 등록/수정 모달 렌더링 */}
-      <PlayerFormModal
-        isOpen={isFormModalOpen}
-        onClose={handleFormCancel}
-        onSubmit={handleFormSubmit}
-        initialData={editingPlayer}
-        isSubmitting={isSubmitting}
-        error={formError}
-      />
+      {/* 열 때마다 새로 마운트하여 이전 입력값이 남지 않도록 합니다. */}
+      {isFormModalOpen && (
+        <PlayerFormModal
+          isOpen={isFormModalOpen}
+          onClose={handleFormCancel}
+          onSubmit={handleFormSubmit}
+          initialData={editingPlayer}
+          isSubmitting={isSubmitting}
+          error={formError}
+        />
+      )}
 
       {/* 삭제 확인 다이얼로그 렌더링 */}
       <ConfirmDialog

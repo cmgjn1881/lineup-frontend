@@ -58,6 +58,8 @@ export const useFormationManager = ({
       toast.error('저장할 내용이 없습니다. 최소 한 명 이상의 선수를 배치해 주세요.');
       return;
     }
+    // 불러오거나 저장한 포메이션이면 기존 이름을 미리 채워 둡니다.
+    setNewFormationName(currentFormationName || '');
     setIsSaveModalOpen(true);
   };
 
@@ -96,7 +98,7 @@ export const useFormationManager = ({
       } else {
         response = await api.saveTeamFormation(formationSaveData);
         toast.success(`포메이션 "${nameToDisplay}"이(가) 성공적으로 저장되었습니다!`);
-        setEditingFormationId(response.data.formationId);
+        setEditingFormationId(response.data); // 서버는 생성된 ID 숫자만 응답합니다.
       }
       setCurrentFormationName(nameToDisplay);
       setNewFormationName('');
