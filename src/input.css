@@ -39,6 +39,12 @@
   --color-grass-b: #153521;
   --color-chalk: #ffffff52;
 
+  /* 공유 카드 */
+  --color-share-card: #0f0a1c;
+  --color-share-accent: #c9a6ff;
+  --color-share-text: #b7b0c8;
+  --color-share-muted: #7e7893;
+
   --radius-tag: 5px;
   --radius-small: 8px;
   --radius-control: 12px;

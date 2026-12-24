@@ -15,14 +15,13 @@ import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
 import FormationNameModal from '../components/FormationNameModal';
 import FormationLoadModal from '../components/FormationLoadModal';
 import PlayerDetailModal from '../components/PlayerDetailModal';
-import ShareFormationModal from '../components/ShareFormationModal.jsx';
+import ShareScreen from '../components/ShareScreen';
 import QuarterStatusSheet from '../components/QuarterStatusSheet';
 import UnassignedPlayers from '../components/UnassignedPlayers';
 import { formatMatch } from '../utils/matchInfo';
 import { compareByPosition } from '../utils/positions';
 import { usePageNavigation } from '../hooks/usePageNavigation.js';
 import { useFormationManager } from '../hooks/useFormationManager.js';
-import { useFormationShare } from '../hooks/useFormationShare.js';
 import toast from 'react-hot-toast';
 import LoadingOverlay from '../components/common/LoadingOverlay.jsx';
 
@@ -56,7 +55,6 @@ const FormationPage = ({ team, teamId }) => {
     handleAssignPlayer,
     resetFormation,
     isDirty,
-    pitchRef,
     markAsSaved,
     markAsUnsaved,
   } = useFormationDrag(referees);
@@ -67,7 +65,7 @@ const FormationPage = ({ team, teamId }) => {
   const [pickedPlayer, setPickedPlayer] = useState(null); // 목록에서 골라 배정할 자리를 기다리는 선수
   const [isPlayerDetailModalOpen, setIsPlayerDetailModalOpen] = useState(false);
   const [selectedPlayerSlot, setSelectedPlayerSlot] = useState(null);
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
 
   // 이미 화면에 반영한 주소의 포메이션 ID. 주소가 이 값과 다를 때만 새로 불러옵니다.
   const openedFormationIdRef = useRef(null);
@@ -142,11 +140,6 @@ const FormationPage = ({ team, teamId }) => {
 
   const teamName = team.name;
   const matchSummary = formatMatch(currentMatch);
-  const { isSharing, capturingQuarter, shareQuarters } = useFormationShare({
-    teamName,
-    pitchElement: pitchRef,
-    setActiveQuarter,
-  });
 
   // 컴포넌트 마운트 시 팀 선수 목록을 불러옵니다.
   useEffect(() => {
@@ -290,12 +283,6 @@ const FormationPage = ({ team, teamId }) => {
     }
   };
 
-  const handleShare = (quarters) => {
-    setIsShareModalOpen(false);
-    setPickedPlayer(null);
-    shareQuarters(quarters);
-  };
-
   return (
     <div className="h-full flex flex-col">
       <LoadingOverlay
@@ -304,7 +291,6 @@ const FormationPage = ({ team, teamId }) => {
         subText="선택하신 포메이션을 적용하고 있습니다."
       />
       <LoadingOverlay isActive={isProcessing} mainText="포메이션 저장 중..." subText="잠시만 기다려주세요." />
-      <LoadingOverlay isActive={isSharing} mainText="포메이션 이미지 생성 중..." subText="잠시만 기다려주세요." />
 
       {/* 1. 경기 정보, 쿼터, 경기장: 화면이 작으면 이 영역만 스크롤됩니다. */}
       <div className="grow min-h-0 [container-type:size] overflow-y-auto overscroll-y-contain px-4.5 pb-1">
@@ -348,27 +334,12 @@ const FormationPage = ({ team, teamId }) => {
           })}
         </div>
 
-        {/* 공유 이미지의 크기는 화면 높이와 상관없이 같도록 원래 너비로 만듭니다. */}
-        <FootballPitch ref={setPitchRef} className={capturingQuarter ? 'w-full' : PITCH_FIT}>
-          {/* 쿼터와 심판 이름은 공유 이미지로 만드는 동안에만 경기장 위에 표시합니다. */}
-          {capturingQuarter && (
-            <>
-              <div className="absolute top-2 left-2 z-20 p-2 rounded-small bg-black/60 text-white text-xs font-bold">
-                {capturingQuarter}Q
-              </div>
-              {referees[activeQuarter]?.trim() && (
-                <div className="absolute top-2 right-2 z-20 p-2 rounded-small bg-black/60 text-white text-xs font-bold">
-                  심판 {referees[activeQuarter]}
-                </div>
-              )}
-            </>
-          )}
+        <FootballPitch ref={setPitchRef} className={PITCH_FIT}>
           {formationsByQuarter[activeQuarter]?.map((player) => (
             <div
               key={player.id}
-              // 이미지로 만드는 중에는 이동 효과가 끝나기 전에 찍히지 않도록 바로 옮깁니다.
               className={`absolute ${
-                player.id === draggingId || capturingQuarter
+                player.id === draggingId
                   ? ''
                   : 'transition-[left,top] duration-500 ease-spring motion-reduce:transition-none'
               }`}
@@ -387,7 +358,7 @@ const FormationPage = ({ team, teamId }) => {
                 player={player}
                 isDragging={player.id === draggingId}
                 isTarget={!!pickedPlayer}
-                quarters={capturingQuarter ? undefined : quartersByPlayer[player.dbPlayerId]}
+                quarters={quartersByPlayer[player.dbPlayerId]}
               />
             </div>
           ))}
@@ -419,7 +390,7 @@ const FormationPage = ({ team, teamId }) => {
           </button>
           <button
             type="button"
-            onClick={() => setIsShareModalOpen(true)}
+            onClick={() => setIsShareOpen(true)}
             className={TOOL_BUTTON}
             aria-label="포메이션 공유"
           >
@@ -484,12 +455,13 @@ const FormationPage = ({ team, teamId }) => {
       />
 
       {/* 열 때마다 새로 마운트하여 이전 쿼터 선택이 남지 않도록 합니다. */}
-      {isShareModalOpen && (
-        <ShareFormationModal
-          isOpen={isShareModalOpen}
-          onClose={() => setIsShareModalOpen(false)}
-          onSubmit={handleShare}
+      {isShareOpen && (
+        <ShareScreen
+          team={team}
+          match={currentMatch}
           formationsByQuarter={formationsByQuarter}
+          referees={referees}
+          onClose={() => setIsShareOpen(false)}
         />
       )}
 

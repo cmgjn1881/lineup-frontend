@@ -203,87 +203,165 @@ test.describe('불러온 포메이션을 삭제한 뒤', () => {
   });
 });
 
-test.describe('이미지 공유', () => {
-  test('공유 창을 다시 열면 이전 선택이 남지 않는다', async ({ page }) => {
-    await loadSavedFormation(page);
+test.describe('라인업 공유', () => {
+  const share = (page) => page.getByRole('dialog', { name: '라인업 공유' });
+  const card = (page, name) => share(page).getByRole('group', { name });
+  const pill = (page, name) => share(page).getByRole('button', { name, exact: true });
+
+  const openShare = async (page) => {
     await button(page, '포메이션 공유').click();
-    await page.getByRole('checkbox', { name: '1쿼터' }).check();
-    await button(page, '취소').click();
+    await expect(share(page)).toBeVisible();
+  };
 
-    await button(page, '포메이션 공유').click();
-    await expect(page.getByRole('checkbox', { name: '1쿼터' })).not.toBeChecked();
-  });
-
-  test('선택한 쿼터의 이미지를 만들고, 이후 경고하지 않는다', async ({ page }) => {
-    await loadSavedFormation(page);
-    // 공유 기능이 없는 PC 브라우저처럼 다운로드로 처리되게 합니다.
-    await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }));
-    await button(page, '포메이션 공유').click();
-    await page.getByRole('checkbox', { name: '1쿼터' }).check();
-
-    const download = page.waitForEvent('download');
-    await button(page, '공유').click();
-    expect((await download).suggestedFilename()).toBe('formation_Q1.png');
-
-    await expect(page.getByText('포메이션 이미지 생성 중...')).toBeHidden();
-    await expectLeavesFreely(page);
-  });
-
-  test('휴대폰에서는 고른 쿼터를 모두 공유하고, 빈 심판 이름은 그대로 둔다', async ({ page }) => {
-    await loadSavedFormation(page);
-    // 선수가 배치된 쿼터만 공유할 수 있으므로 2쿼터에도 한 명을 배치합니다.
+  // 저장된 전술은 1쿼터만 차 있으므로, 2쿼터에도 한 명을 배정합니다.
+  const fillSecondQuarter = async (page) => {
     await quarterTab(page, 2).click();
     await icons(page).first().click();
     await page.locator('.fixed.inset-0').getByText('선수1', { exact: true }).click();
     await expect(icons(page).first()).toContainText('선수1');
+  };
 
-    await page.evaluate(() => {
+  // 휴대폰처럼 파일을 공유할 수 있게 하고, 공유한 파일을 window.shared에 모읍니다.
+  const mockShare = (page) =>
+    page.evaluate(() => {
+      window.shared = [];
       navigator.canShare = () => true;
       navigator.share = async ({ files, title }) => {
-        window.shared = { title, names: files.map((file) => file.name), sizes: files.map((file) => file.size) };
+        window.shared.push({ title, files, names: files.map((file) => file.name) });
       };
     });
-    await button(page, '포메이션 공유').click();
-    await page.getByRole('checkbox', { name: '1쿼터' }).check();
-    await page.getByRole('checkbox', { name: '2쿼터' }).check();
-    await button(page, '공유').click();
 
-    await page.waitForFunction(() => window.shared);
-    const shared = await page.evaluate(() => window.shared);
-    expect(shared.title).toBe('FC테스트 포메이션');
-    expect(shared.names).toEqual(['formation_Q1.png', 'formation_Q2.png']);
-    expect(Math.min(...shared.sizes)).toBeGreaterThan(1000);
+  test('카드에 팀, 경기, 명단, 교체 선수, 심판이 담긴다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await fillSecondQuarter(page);
+    await openShare(page);
 
-    await expect(page.getByText('포메이션 이미지 생성 중...')).toBeHidden();
-    await quarterTab(page, 2).click();
-    await expect(page.getByPlaceholder('이름 입력')).toHaveValue('');
-    await quarterTab(page, 1).click();
-    await expect(page.getByPlaceholder('이름 입력')).toHaveValue('김심판');
+    const first = card(page, '1쿼터 카드');
+    await expect(first).toContainText('FC테스트');
+    await expect(first).toContainText(/[A-Z]{3} (\d{4}\.)?12\.\d+ · \d{2}:\d{2}/);
+    await expect(first).toContainText('1쿼터 · vs 강남 유나이티드 · 탄천 풋살장');
+    await expect(first).toContainText('심판 김심판');
+    await expect(first.getByRole('listitem')).toHaveCount(11);
+    await expect(first.getByRole('listitem').first()).toContainText('선수1');
+    await expect(first).not.toContainText('교체');
+
+    // 2쿼터에는 선수1만 나오므로, 1쿼터에 나온 나머지가 교체 선수입니다.
+    const second = card(page, '2쿼터 카드');
+    await expect(second.getByRole('listitem')).toHaveCount(1);
+    await expect(second).toContainText('교체 선수2 · 선수3');
+    await expect(second).not.toContainText('심판');
+  });
+
+  test('선수가 있는 쿼터가 모두 선택되어 있고, 골라서 바꿀 수 있다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await fillSecondQuarter(page);
+    await openShare(page);
+
+    await expect(pill(page, '1Q')).toHaveAttribute('aria-pressed', 'true');
+    await expect(pill(page, '2Q')).toHaveAttribute('aria-pressed', 'true');
+    await expect(pill(page, '3Q')).toBeDisabled();
+    await expect(share(page).getByText('1 / 2')).toBeVisible();
+
+    await card(page, '2쿼터 카드').click();
+    await expect(share(page).getByText('2 / 2')).toBeVisible();
+
+    await pill(page, '4쿼터 모아보기').click();
+    await expect(share(page).getByRole('group')).toHaveCount(1);
+    await expect(card(page, '4쿼터 모아보기 카드')).toBeVisible();
+
+    await pill(page, '1Q').click();
+    await expect(share(page).getByRole('group')).toHaveCount(1);
+    await pill(page, '1Q').click();
+    await expect(share(page).getByText('공유할 쿼터를 골라주세요')).toBeVisible();
+    await expect(pill(page, '공유하기')).toBeDisabled();
+    await expect(pill(page, '이미지 저장')).toBeDisabled();
+
+    // 다시 열면 처음 상태로 돌아갑니다.
+    await pill(page, '닫기').click();
+    await openShare(page);
+    await expect(pill(page, '1Q')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('배정한 선수가 없으면 공유할 수 없다', async ({ page }) => {
+    await openShare(page);
+    await expect(share(page).getByText('선수를 배정한 쿼터가 없어요')).toBeVisible();
+    await expect(pill(page, '공유하기')).toBeDisabled();
+  });
+
+  test('이미지를 저장하고, 이후 경고하지 않는다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await openShare(page);
+
+    const download = page.waitForEvent('download');
+    await pill(page, '이미지 저장').click();
+    expect((await download).suggestedFilename()).toBe('formation_Q1.png');
+
+    await pill(page, '닫기').click();
+    await expectLeavesFreely(page);
+  });
+
+  test('공유를 지원하지 않는 PC에서는 공유하기도 다운로드한다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }));
+    await openShare(page);
+    const download = page.waitForEvent('download');
+    await pill(page, '공유하기').click();
+    expect((await download).suggestedFilename()).toBe('formation_Q1.png');
+  });
+
+  test('휴대폰에서는 고른 쿼터를 모두 공유하고, 모아보기는 한 장으로 공유한다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await fillSecondQuarter(page);
+    await mockShare(page);
+    await openShare(page);
+
+    await pill(page, '공유하기').click();
+    await page.waitForFunction(() => window.shared.length === 1);
+    await pill(page, '4쿼터 모아보기').click();
+    await pill(page, '공유하기').click();
+    await page.waitForFunction(() => window.shared.length === 2);
+
+    const shared = await page.evaluate(() => window.shared.map(({ title, names }) => ({ title, names })));
+    expect(shared).toEqual([
+      { title: 'FC테스트 포메이션', names: ['formation_Q1.png', 'formation_Q2.png'] },
+      { title: 'FC테스트 포메이션', names: ['formation_all.png'] },
+    ]);
+  });
+
+  test('브라우저가 공유 창을 막으면 다시 눌러 바로 공유할 수 있다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await mockShare(page);
+    await page.evaluate(() => {
+      const share = navigator.share;
+      navigator.share = async () => {
+        navigator.share = share;
+        throw new DOMException('', 'NotAllowedError');
+      };
+    });
+    await openShare(page);
+    await pill(page, '공유하기').click();
+    await expect(page.getByText('이미지가 준비됐어요. 공유하기를 한 번 더 눌러주세요.')).toBeVisible();
+    await pill(page, '공유하기').click();
+    await page.waitForFunction(() => window.shared.length === 1);
   });
 
   test('공유 이미지에 경기장과 유니폼 색이 담긴다', async ({ page }) => {
     await loadSavedFormation(page);
-    await page.evaluate(() => {
-      navigator.canShare = () => true;
-      navigator.share = async ({ files }) => {
-        window.sharedFile = files[0];
-      };
-    });
-    await button(page, '포메이션 공유').click();
-    await page.getByRole('checkbox', { name: '1쿼터' }).check();
-    await button(page, '공유').click();
-    await page.waitForFunction(() => window.sharedFile);
+    await mockShare(page);
+    await openShare(page);
+    await pill(page, '공유하기').click();
+    await page.waitForFunction(() => window.shared.length === 1);
 
     // 디자인 값과 같은 색의 픽셀이 이미지에서 차지하는 비율(%)
-    const ratios = await page.evaluate(async () => {
-      const bitmap = await createImageBitmap(window.sharedFile);
+    const { size, ratios } = await page.evaluate(async () => {
+      const bitmap = await createImageBitmap(window.shared[0].files[0]);
       const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
       context.drawImage(bitmap, 0, 0);
       const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
       const rootStyle = getComputedStyle(document.documentElement);
 
-      return Object.fromEntries(
-        ['grass-a', 'grass-b', 'kit-field', 'kit-gk'].map((name) => {
+      const ratios = Object.fromEntries(
+        ['share-card', 'grass-a', 'grass-b', 'kit-field', 'kit-gk'].map((name) => {
           const hex = rootStyle.getPropertyValue(`--color-${name}`).trim();
           const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
           let count = 0;
@@ -293,10 +371,14 @@ test.describe('이미지 공유', () => {
           return [name, (count / (data.length / 4)) * 100];
         })
       );
+      return { ratios, size: [bitmap.width, bitmap.height] };
     });
-    expect(ratios['grass-a']).toBeGreaterThan(20);
-    expect(ratios['grass-b']).toBeGreaterThan(20);
+    // 기기의 화면 크기와 상관없이 항상 같은 크기입니다.
+    expect(size).toEqual([1216, 1520]);
+    expect(ratios['share-card']).toBeGreaterThan(30);
+    expect(ratios['grass-a']).toBeGreaterThan(10);
+    expect(ratios['grass-b']).toBeGreaterThan(10);
     expect(ratios['kit-field']).toBeGreaterThan(1);
-    expect(ratios['kit-gk']).toBeGreaterThan(0.1);
+    expect(ratios['kit-gk']).toBeGreaterThan(0.05);
   });
 });

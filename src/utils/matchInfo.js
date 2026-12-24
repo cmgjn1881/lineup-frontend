@@ -41,6 +41,14 @@ const formatMatchAt = (matchAt) => {
   return `${formatShortDate(matchAt)} (${WEEKDAYS[date.getDay()]}) ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
+// 공유 카드에 쓰는 'SUN 12.20 · 08:00' 형태
+const ENGLISH_WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+export const formatCardDate = (matchAt) => {
+  const date = new Date(matchAt);
+  return `${ENGLISH_WEEKDAYS[date.getDay()]} ${formatShortDate(matchAt)} · ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
 // '12월 20일 (일) 오전 8:00' 형태
 export const formatMatchDate = (matchAt) => {
   const date = new Date(matchAt);
