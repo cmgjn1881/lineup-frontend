@@ -2,7 +2,17 @@ import React from 'react';
 import Button from './Button';
 import Modal from './Modal';
 
-const ConfirmDialog = ({ isOpen, onClose, onConfirm, title, message, confirmText = '확인', cancelText = '취소' }) => {
+// 기본은 되돌릴 수 없는 동작(빨간 버튼)입니다. 일반 확인은 confirmVariant="neutral"을 씁니다.
+const ConfirmDialog = ({
+  isOpen,
+  onClose,
+  onConfirm,
+  title,
+  message,
+  confirmText = '확인',
+  cancelText = '취소',
+  confirmVariant = 'danger',
+}) => {
   if (!isOpen) return null;
 
   return (
@@ -13,7 +23,7 @@ const ConfirmDialog = ({ isOpen, onClose, onConfirm, title, message, confirmText
           <Button variant="secondary" onClick={onClose}>
             {cancelText}
           </Button>
-          <Button variant="danger" onClick={onConfirm}>
+          <Button variant={confirmVariant} onClick={onConfirm}>
             {confirmText}
           </Button>
         </>

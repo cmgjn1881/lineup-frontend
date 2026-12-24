@@ -56,7 +56,6 @@ const AuthRedirect = () => {
 const AppContent = () => {
   const location = useLocation();
   const isFormationPage = location.pathname.includes('/formation');
-  const isProfilePage = location.pathname === '/profile';
   //const isTeamDetailPage = /^\/teams\/\d+$/.test(location.pathname);
   const isLoginPage = location.pathname === '/';
   const mainRef = useRef(null);
@@ -70,9 +69,7 @@ const AppContent = () => {
       {/* 💡 [최종 수정] main 태그를 absolute 포지셔닝으로 변경하여 헤더/푸터 사이의 공간을 정확히 차지하도록 합니다. */}
       {/* h-full과 padding을 함께 사용하던 문제를 근본적으로 해결합니다. */}
       <main
-        className={`w-full md:max-w-md md:mx-auto bg-black absolute inset-x-0 ${
-          isProfilePage ? 'overflow-y-hidden' : 'overflow-y-auto'
-        } ${
+        className={`w-full md:max-w-md md:mx-auto bg-black absolute inset-x-0 overflow-y-auto ${
           // 💡 [핵심 수정] 포메이션 페이지에서 '당겨서 새로고침' 방지
           isFormationPage ? 'overscroll-y-contain' : ''
         } ${isLoginPage ? 'top-0 bottom-0' : isFormationPage ? 'top-14 bottom-0' : 'top-14 bottom-16'}`}
