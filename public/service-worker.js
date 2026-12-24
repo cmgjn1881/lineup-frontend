@@ -1,6 +1,6 @@
 // public/service-worker.js
 
-const CACHE_NAME = 'lineup-cache-v14'; // 💡 버전 번호를 올려줍니다.
+const CACHE_NAME = 'lineup-cache-v15'; // 💡 버전 번호를 올려줍니다.
 
 const urlsToCache = [
   '/',
@@ -40,60 +40,86 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   const cacheWhitelist = [CACHE_NAME];
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheWhitelist.indexOf(cacheName) === -1) {
-            console.log('Deleting old cache:', cacheName);
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    })
+    caches
+      .keys()
+      .then((cacheNames) =>
+        Promise.all(
+          cacheNames
+            .filter((cacheName) => !cacheWhitelist.includes(cacheName))
+            .map((cacheName) => {
+              console.log('Deleting old cache:', cacheName);
+              return caches.delete(cacheName);
+            })
+        )
+      )
+      // 즉시 클라이언트를 제어하도록 합니다.
+      .then(() => self.clients.claim())
   );
-  // 즉시 클라이언트를 제어하도록 합니다.
-  self.clients.claim();
 });
+
+// 정상 응답만 캐시에 저장합니다.
+const saveToCache = async (key, response) => {
+  if (response.status !== 200) return;
+  const copy = response.clone();
+  const cache = await caches.open(CACHE_NAME);
+  await cache.put(key, copy);
+};
+
+// 페이지(HTML): 네트워크 우선. 배포 직후에도 최신 버전을 보여주고, 오프라인일 때만 캐시를 사용합니다.
+const handleNavigation = async (event) => {
+  try {
+    const response = await fetch(event.request);
+    event.waitUntil(saveToCache('/index.html', response));
+    return response;
+  } catch {
+    return (await caches.match('/index.html')) || Response.error();
+  }
+};
+
+// 빌드 파일(/assets/): 캐시 우선. 내용이 바뀌면 파일명(해시)도 바뀌므로 캐시를 그대로 써도 안전합니다.
+const handleAsset = async (event) => {
+  const cached = await caches.match(event.request);
+  if (cached) return cached;
+
+  const response = await fetch(event.request);
+  // 없는 파일에 index.html을 대신 내려주는 호스팅이 있어, HTML 응답은 저장하지 않습니다.
+  if (!response.headers.get('content-type')?.includes('text/html')) {
+    event.waitUntil(saveToCache(event.request, response));
+  }
+  return response;
+};
+
+// 아이콘 등 나머지 정적 파일: 캐시를 먼저 보여주고 뒤에서 갱신합니다.
+const handleStatic = async (event) => {
+  const cached = await caches.match(event.request);
+  const update = fetch(event.request).then((response) => {
+    event.waitUntil(saveToCache(event.request, response));
+    return response;
+  });
+  if (!cached) return update;
+
+  event.waitUntil(update.catch(() => {}));
+  return cached;
+};
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-
-  if (request.url.includes('@vite/client') || request.url.includes('?html-proxy')) {
-    return;
-  }
-
   const url = new URL(request.url);
 
-  // 💡 [핵심 수정] API 요청은 캐싱 전략에서 제외하고, 항상 네트워크를 통해 요청합니다.
-  if (url.pathname.startsWith('/api/')) {
-    // 아무것도 하지 않고 return하면 서비스 워커는 이 요청을 무시하고,
-    // 브라우저는 일반적인 방식으로 네트워크 요청을 보냅니다.
+  // 외부 요청(API, 카카오 등)과 GET이 아닌 요청은 서비스 워커가 관여하지 않습니다.
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+
+  // 카카오 인가 코드가 URL에 포함되므로 캐시에 남기지 않습니다.
+  if (url.pathname.startsWith('/kakao-redirect')) return;
+
+  if (request.mode === 'navigate') {
+    // 앱 화면(HashRouter)은 '/' 하나뿐입니다. 다른 HTML 파일이 index.html 캐시를 덮어쓰지 않도록 제외합니다.
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      event.respondWith(handleNavigation(event));
+    }
     return;
   }
 
-  // 💡 [핵심 수정] 'Stale-While-Revalidate' 전략을 더 명확하게 구현합니다.
-  // 캐시된 응답이 있으면 즉시 반환하고, 동시에 네트워크 요청을 보내 캐시를 업데이트합니다.
-  event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      // 네트워크 요청을 항상 보냅니다.
-      const fetchPromise = fetch(request)
-        .then((networkResponse) => {
-          // 응답이 유효하면 캐시를 업데이트합니다.
-          // 응답을 복제(clone)해야 캐시에도 저장하고 브라우저에도 전달할 수 있습니다.
-          if (networkResponse && networkResponse.status === 200 && request.method === 'GET') {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseToCache);
-            });
-          }
-          return networkResponse;
-        })
-        .catch((err) => {
-          console.error('Service Worker: Fetch failed:', err);
-        });
-
-      // 캐시된 응답이 있으면 그것을 먼저 반환하고, 없으면 네트워크 응답을 기다립니다.
-      return cachedResponse || fetchPromise;
-    })
-  );
+  event.respondWith(url.pathname.startsWith('/assets/') ? handleAsset(event) : handleStatic(event));
 });
