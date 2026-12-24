@@ -5,7 +5,7 @@ import FootballPitch from '../components/FootballPitch';
 import PlayerIcon from '../components/PlayerIcon';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import PlayerListPanel from '../components/PlayerListPanel';
-import { RotateCcw, List, Download, Share2, PanelRightOpen, X, Loader2 } from 'lucide-react';
+import { RotateCcw, List, Download, Share2, PanelRightOpen, X } from 'lucide-react';
 import TrophyIcon from '../assets/TrophyIcon.svg';
 import { useApiClient } from '../api/ApiClient';
 import PlayerListModal from '../components/PlayerListModal';
@@ -17,6 +17,7 @@ import PlayerDetailModal from '../components/PlayerDetailModal';
 import ShareFormationModal from '../components/ShareFormationModal.jsx';
 import * as htmlToImage from 'html-to-image';
 import PlayerQuarterStatusPanel from '../components/PlayerQuarterStatusPanel';
+import { compareByPosition } from '../utils/positions';
 import { usePageNavigation } from '../hooks/usePageNavigation.js';
 import { useFormationManager } from '../hooks/useFormationManager.js';
 import toast from 'react-hot-toast';
@@ -54,7 +55,7 @@ const FormationPage = ({ team, teamId }) => {
   const [selectedPlayerSlot, setSelectedPlayerSlot] = useState(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
-  const [capturingQuarter, setCapturingQuarter] = useState(null); // << 이 줄을 추가하세요.
+  const [capturingQuarter, setCapturingQuarter] = useState(null);
 
   // 포메이션 초기화 시 실행될 콜백
   const onResetConfirm = () => {
@@ -202,15 +203,6 @@ const FormationPage = ({ team, teamId }) => {
     handleSlotClick(selectedPlayerSlot.id, selectedPlayerSlot.posKey);
   };
 
-  // 정렬을 위한 포지션 순서 정의 (FW: 1, GK: 4)
-  const positionSortOrder = {
-    FW: 1,
-    MF: 2,
-    DF: 3,
-    GK: 4,
-    // 이외의 포지션은 가장 뒤로
-  };
-
   // [핵심 수정] 현재 "활성화된 쿼터"에 배정된 선수 ID 목록 생성
   const assignedPlayerIds = (formationsByQuarter[activeQuarter] || [])
     .map((player) => player.dbPlayerId) // dbPlayerId 목록 추출
@@ -221,17 +213,7 @@ const FormationPage = ({ team, teamId }) => {
     .filter(
       (player) => !assignedPlayerIds.includes(player.id) // player.id는 dbPlayerId와 동일
     )
-    // [핵심 추가] 포지션 순서에 따라 정렬
-    .sort((a, b) => {
-      // a와 b 선수의 포지션 순서 값을 가져옵니다. (없으면 99로 밀어냄)
-      const orderA = positionSortOrder[a.position] || 99;
-      const orderB = positionSortOrder[b.position] || 99;
-
-      // 포지션 순서가 다르면 순서대로 정렬합니다. (1이 2보다 먼저 오도록)
-      if (orderA !== orderB) {
-        return orderA - orderB;
-      }
-    });
+    .sort(compareByPosition);
 
   const handleShare = async (quartersToShare) => {
     // quartersToShare는 ['1', '3']과 같은 배열입니다.

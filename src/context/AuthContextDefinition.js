@@ -9,6 +9,5 @@ export const AuthContext = createContext({
   isSocial: false,
   accessToken: null,
   refreshToken: null,
-  setTokens: () => {},
   logout: () => {},
 });

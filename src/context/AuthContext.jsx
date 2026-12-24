@@ -84,27 +84,6 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('refreshToken', newRefresh);
   }, []);
 
-  // 💡 [수정] setTokens 함수의 이름을 login으로 변경하고 역할을 명확히 함
-  const login = useCallback(
-    (newAccess, newRefresh, email, name) => {
-      // 토큰 갱신
-      refreshTokens(newAccess, newRefresh);
-
-      // 사용자 정보 저장
-      if (email) {
-        setUserEmail(email);
-        localStorage.setItem('userEmail', email);
-      }
-      if (name) {
-        setUserName(name);
-        localStorage.setItem('userName', name);
-      }
-      setIsAuthenticated(true);
-      localStorage.setItem('isSocial', 'false'); // 일반 로그인이므로 isSocial은 false
-    },
-    [refreshTokens]
-  );
-
   const loginWithToken = useCallback(
     // 💡 [수정] email 파라미터를 추가합니다.
     async (accessToken, refreshToken, newUserId, username, email) => {
@@ -170,7 +149,6 @@ export const AuthProvider = ({ children }) => {
       isLoading,
       accessToken,
       refreshToken,
-      login, // 💡 이름 변경
       refreshTokens, // 💡 신규 함수 추가
       loginWithToken,
       logout,
@@ -186,7 +164,6 @@ export const AuthProvider = ({ children }) => {
       isSocial,
       accessToken,
       refreshToken,
-      login,
       refreshTokens,
       loginWithToken,
       logout,

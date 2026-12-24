@@ -1,0 +1,24 @@
+// src/utils/positions.js
+
+// 화면에 표시하는 포지션 순서 (FW > MF > DF > GK)
+export const POSITION_GROUPS = ['FW', 'MF', 'DF', 'GK'];
+
+const FORWARD_POSITIONS = ['ST', 'CF', 'LF', 'RF', 'RW', 'LW', 'LS', 'RS'];
+const MIDFIELD_POSITIONS = ['CM', 'LCM', 'RCM', 'CDM', 'LDM', 'RDM', 'CAM', 'LAM', 'RAM', 'LM', 'RM'];
+const DEFENSE_POSITIONS = ['CB', 'LCB', 'RCB', 'LWB', 'RWB', 'LB', 'RB'];
+
+// 세부 포지션(ST, CDM 등)을 포지션 그룹(FW, MF, DF, GK)으로 바꿉니다.
+export const getPositionGroup = (position) => {
+  if (FORWARD_POSITIONS.includes(position)) return 'FW';
+  if (MIDFIELD_POSITIONS.includes(position)) return 'MF';
+  if (DEFENSE_POSITIONS.includes(position)) return 'DF';
+  return position;
+};
+
+const getPositionOrder = (position) => {
+  const index = POSITION_GROUPS.indexOf(position);
+  return index === -1 ? POSITION_GROUPS.length : index; // 알 수 없는 포지션은 가장 뒤로
+};
+
+// 선수 배열의 sort()에 넘기는 비교 함수
+export const compareByPosition = (a, b) => getPositionOrder(a.position) - getPositionOrder(b.position);

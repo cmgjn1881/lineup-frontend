@@ -73,6 +73,28 @@ test.describe('선수 탭과 드래그', () => {
   });
 });
 
+test.describe('손가락으로 드래그', () => {
+  test.use({ hasTouch: true });
+
+  test('위치만 바뀌고 수정 창은 뜨지 않으며, 탭하면 뜬다', async ({ page }) => {
+    await loadSavedFormation(page);
+    const from = await iconCenter(page, CDM);
+    const touch = await page.context().newCDPSession(page);
+    const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+    await send('touchStart', [from]);
+    for (let step = 1; step <= 6; step++) await send('touchMove', [{ x: from.x, y: from.y - step * 15 }]);
+    await send('touchEnd', []);
+
+    await expect.poll(async () => (await getSlots(page))[CDM].position).toBe('CM');
+    await expect(page.getByText('선수 정보')).toBeHidden();
+
+    const moved = await iconCenter(page, CDM);
+    await page.touchscreen.tap(moved.x, moved.y);
+    await expect(page.getByText('선수 정보')).toBeVisible();
+  });
+});
+
 test.describe('저장하지 않은 변경사항 경고', () => {
   test('아무것도 바꾸지 않으면 경고하지 않는다', async ({ page }) => {
     await expectLeavesFreely(page);

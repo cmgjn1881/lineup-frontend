@@ -5,9 +5,9 @@ import { Loader2 } from 'lucide-react';
 import TextInput from './common/TextInput';
 import GreenBtn from './common/GreenBtn';
 import SecondaryButton from './common/SecondaryButton';
+import { POSITION_GROUPS } from '../utils/positions';
 
 // 💡 PlayerForm에서 사용하던 상수들을 가져옵니다.
-const POSITION_OPTIONS = ['FW', 'MF', 'DF', 'GK'];
 const POSITION_COLORS = {
   FW: 'bg-red-600 hover:bg-red-700',
   MF: 'bg-green-600 hover:bg-green-700',
@@ -69,7 +69,7 @@ const PlayerFormModal = ({ isOpen, onClose, onSubmit, initialData, isSubmitting,
           <div className="space-y-2">
             <label className="block text-center text-sm font-medium text-[#63FF70]">포지션 선택</label>
             <div className="flex justify-around space-x-2 pt-1 pb-1">
-              {POSITION_OPTIONS.map((pos) => (
+              {POSITION_GROUPS.map((pos) => (
                 <button
                   key={pos}
                   type="button"

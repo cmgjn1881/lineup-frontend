@@ -110,13 +110,6 @@ export class ApiClient {
   }
 
   // API 엔드포인트 호출 메서드
-  login = (email, password) => this.client.post('/auth/login', { email, password });
-  signup = (email, password, username, verificationCode) => {
-    return this.client.post('/auth/signup', { email, password, username, verificationCode });
-  };
-
-  getUserInfo = () => this.client.get(`/auth/info`);
-
   // 팀 관리 API
   createTeam = (name) => this.client.post('/teams', { name });
   getTeams = (sort = 'latest') => {
