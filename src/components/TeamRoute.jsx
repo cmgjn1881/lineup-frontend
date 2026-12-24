@@ -3,6 +3,7 @@
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTeam } from '../hooks/useTeam';
+import Button from './common/Button';
 import LoadingOverlay from './common/LoadingOverlay';
 
 // 팀 정보가 준비된 뒤에 하위 페이지를 렌더링합니다. children은 (team, teamId)를 받는 함수입니다.
@@ -18,13 +19,14 @@ const TeamRoute = ({ children }) => {
   if (!team) {
     return (
       <div className="p-4 mt-8 text-center">
-        <p className="text-red-500">{error}</p>
-        <button
+        <p className="text-ink-2">{error}</p>
+        <Button
+          variant="secondary"
           onClick={() => navigate('/teams', { replace: true })}
-          className="mt-4 py-2 px-4 border border-[#6B6B6B] bg-[#0D1117] text-white rounded-lg hover:bg-gray-700"
+          className="mt-4 mx-auto"
         >
           팀 목록으로 이동
-        </button>
+        </Button>
       </div>
     );
   }

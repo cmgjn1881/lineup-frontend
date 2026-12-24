@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useApiClient } from '../api/ApiClient';
 import { useAuth } from '../context/useAuth';
-import GreenBtn from '../components/common/GreenBtn';
+import Button from '../components/common/Button';
 import TextInput from '../components/common/TextInput';
 import toast from 'react-hot-toast';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -83,9 +83,9 @@ const TeamPage = () => {
   };
 
   return (
-    <div className="p-4">
-      <h1 className="font-bold text-white">팀 추가하기</h1>
-      <form onSubmit={handleCreateTeam} className="flex space-x-2 mb-3 pt-4 pb-4 rounded-lg shadow-sm">
+    <div className="px-4.5 py-4">
+      <h1 className="text-title font-bold text-ink">팀 추가하기</h1>
+      <form onSubmit={handleCreateTeam} className="flex gap-2 pt-3 pb-6">
         <TextInput
           type="text"
           placeholder="새 팀 이름 (예: FC 서울 개발팀)"
@@ -93,17 +93,17 @@ const TeamPage = () => {
           onChange={(e) => setNewTeamName(e.target.value)}
           required
         />
-        <GreenBtn type="submit">팀 생성</GreenBtn>
+        <Button type="submit">팀 생성</Button>
       </form>
 
-      {error && <p className="text-red-500 mb-4">{error}</p>}
+      {error && <p className="text-sm text-danger mb-4">{error}</p>}
 
       {/* 정렬 드롭다운 */}
       <div className="flex justify-end mb-4">
         <select
           value={sortOrder}
           onChange={(e) => setSortOrder(e.target.value)}
-          className="bg-[#0D1117] text-white border border-[#6B6B6B] rounded-lg px-1 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[#63FF70]"
+          className="h-9 px-2 bg-surface-2 text-ink rounded-small text-sm focus:outline-none focus:ring-2 focus:ring-accent"
           aria-label="팀 목록 정렬"
         >
           <option value="latest">최신순</option>
@@ -112,29 +112,29 @@ const TeamPage = () => {
       </div>
 
       {/* 팀 목록 */}
-      <div className="space-y-4">
+      <div className="space-y-2.5">
         {teams.length === 0 ? (
-          <p className="text-gray-500">생성된 팀이 없습니다.</p>
+          <p className="text-sm text-ink-2">생성된 팀이 없습니다.</p>
         ) : (
           teams.map((team) => (
             <Link
               key={team.teamId}
               to={`/teams/${team.teamId}`}
               state={{ team: team }}
-              className="w-full text-left bg-[#0D1117] p-4 border border-[#6B6B6B] rounded-2xl shadow-md flex justify-between items-center transition duration-150 hover:shadow-lg hover:border-[#63FF70] cursor-pointer"
+              className="w-full text-left bg-surface-1 py-3.5 pl-4 pr-1.5 rounded-card flex justify-between items-center transition duration-150 hover:bg-surface-2 active:scale-99 cursor-pointer"
             >
               <div>
-                <p className="text-xl font-semibold text-white">{team.name}</p>
-                <p className="text-sm text-[#4493F8]">생성 일자: {team.createdAt.substring(0, 10)}</p>
+                <p className="text-title font-semibold text-ink">{team.name}</p>
+                <p className="mt-0.5 text-label text-ink-3">생성 일자: {team.createdAt.substring(0, 10)}</p>
               </div>
-              <div className="space-x-2">
+              <div className="shrink-0">
                 <button
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     handleDeleteClick(team.teamId, team.name);
                   }}
-                  className="text-red-500 hover:text-red-700 p-2 rounded-full hover:bg-red-950"
+                  className="w-11 h-11 grid place-items-center rounded-full text-ink-2 hover:text-danger transition duration-150"
                   aria-label={`팀 ${team.name} 삭제`}
                 >
                   <CircleX className="w-5 h-5" />

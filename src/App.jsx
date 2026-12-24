@@ -18,6 +18,7 @@ import HeaderActionsProvider from './context/HeaderActionsContext.jsx';
 import FooterNav from './components/common/FooterNav';
 import LoadingOverlay from './components/common/LoadingOverlay';
 import { loadFormationPage, preloadFormationPage } from './utils/loadFormationPage';
+import { loadFonts } from './utils/loadFonts';
 
 // 로그인 화면에서는 필요 없으므로 별도 파일로 분리합니다.
 const FormationPage = lazy(loadFormationPage);
@@ -26,7 +27,9 @@ const ProtectedRoute = ({ children }) => {
   const auth = useAuth();
 
   useEffect(() => {
-    if (auth.isAuthenticated) preloadFormationPage();
+    if (!auth.isAuthenticated) return;
+    loadFonts();
+    preloadFormationPage();
   }, [auth.isAuthenticated]);
 
   if (!auth.isAuthenticated) {
@@ -53,7 +56,6 @@ const AuthRedirect = () => {
 const AppContent = () => {
   const location = useLocation();
   const isFormationPage = location.pathname.includes('/formation');
-  const isProfilePage = location.pathname === '/profile';
   //const isTeamDetailPage = /^\/teams\/\d+$/.test(location.pathname);
   const isLoginPage = location.pathname === '/';
   const mainRef = useRef(null);
@@ -61,14 +63,13 @@ const AppContent = () => {
   return (
     // 💡 [핵심 수정] AppContent의 구조를 변경하여 fixed 헤더/푸터와 main 콘텐츠를 분리합니다.
     // Flexbox 레이아웃 대신, fixed 헤더/푸터와 padding으로 공간을 확보하는 표준 방식으로 변경합니다.
-    <>
+    // 첫 화면은 이전 디자인을 유지하므로 새 글꼴을 적용하지 않습니다.
+    <div className={isLoginPage ? '' : 'font-app tracking-[-0.01em] text-ink'}>
       {!isLoginPage && <Header />}
       {/* 💡 [최종 수정] main 태그를 absolute 포지셔닝으로 변경하여 헤더/푸터 사이의 공간을 정확히 차지하도록 합니다. */}
       {/* h-full과 padding을 함께 사용하던 문제를 근본적으로 해결합니다. */}
       <main
-        className={`w-full md:max-w-md md:mx-auto bg-black absolute inset-x-0 ${
-          isProfilePage ? 'overflow-y-hidden' : 'overflow-y-auto'
-        } ${
+        className={`w-full md:max-w-md md:mx-auto bg-black absolute inset-x-0 overflow-y-auto ${
           // 💡 [핵심 수정] 포메이션 페이지에서 '당겨서 새로고침' 방지
           isFormationPage ? 'overscroll-y-contain' : ''
         } ${isLoginPage ? 'top-0 bottom-0' : isFormationPage ? 'top-14 bottom-0' : 'top-14 bottom-16'}`}
@@ -78,7 +79,7 @@ const AppContent = () => {
         <Outlet />
       </main>
       {!isLoginPage && <FooterNav />}
-    </>
+    </div>
   );
 };
 
@@ -157,7 +158,13 @@ const App = () => (
         position="top-center"
         reverseOrder={false}
         toastOptions={{
-          style: { background: '#333', color: '#fff' },
+          style: {
+            background: 'var(--color-surface-3)',
+            color: 'var(--color-ink)',
+            fontFamily: 'var(--font-app)',
+            fontSize: '14px',
+            wordBreak: 'keep-all',
+          },
         }}
       />
       <HeaderActionsProvider>

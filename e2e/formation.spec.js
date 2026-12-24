@@ -259,4 +259,43 @@ test.describe('이미지 공유', () => {
     await button(page, '1Q').click();
     await expect(page.getByPlaceholder('이름 입력')).toHaveValue('김심판');
   });
+
+  test('공유 이미지에 경기장과 유니폼 색이 담긴다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await page.evaluate(() => {
+      navigator.canShare = () => true;
+      navigator.share = async ({ files }) => {
+        window.sharedFile = files[0];
+      };
+    });
+    await button(page, '포메이션 공유').click();
+    await page.getByLabel('1쿼터').check();
+    await button(page, '공유').click();
+    await page.waitForFunction(() => window.sharedFile);
+
+    // 디자인 값과 같은 색의 픽셀이 이미지에서 차지하는 비율(%)
+    const ratios = await page.evaluate(async () => {
+      const bitmap = await createImageBitmap(window.sharedFile);
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      context.drawImage(bitmap, 0, 0);
+      const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+      const rootStyle = getComputedStyle(document.documentElement);
+
+      return Object.fromEntries(
+        ['grass-a', 'grass-b', 'kit-field', 'kit-gk'].map((name) => {
+          const hex = rootStyle.getPropertyValue(`--color-${name}`).trim();
+          const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+          let count = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) <= 4) count++;
+          }
+          return [name, (count / (data.length / 4)) * 100];
+        })
+      );
+    });
+    expect(ratios['grass-a']).toBeGreaterThan(20);
+    expect(ratios['grass-b']).toBeGreaterThan(20);
+    expect(ratios['kit-field']).toBeGreaterThan(1);
+    expect(ratios['kit-gk']).toBeGreaterThan(0.1);
+  });
 });

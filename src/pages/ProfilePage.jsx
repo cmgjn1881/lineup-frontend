@@ -1,91 +1,122 @@
 // src/pages/ProfilePage.jsx
 
 import React, { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../context/useAuth';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import toast from 'react-hot-toast';
+
+const PRIVACY_POLICY_URL = 'https://sites.google.com/view/squadbuilder-privacypolicy';
+const ROW = 'flex items-center gap-3 w-full min-h-13 px-4 text-left text-body font-medium';
+const PRESSABLE = 'transition-colors duration-150 hover:bg-surface-2 active:bg-surface-2';
+
+const KakaoBadge = () => (
+  <span className="w-4 h-4 grid place-items-center rounded-full bg-kakao text-[#191600] shrink-0">
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8S17.5 3 12 3z" />
+    </svg>
+  </span>
+);
+
+const Section = ({ title, children }) => (
+  <section>
+    <h2 className="mt-6.5 mb-3 text-title font-bold text-ink">{title}</h2>
+    <div className="rounded-card bg-surface-1 overflow-hidden">{children}</div>
+  </section>
+);
+
+const Divider = () => <div className="h-px mx-4 bg-line" />;
 
 const ProfilePage = () => {
-  const auth = useAuth();
-  const userEmail = auth.userEmail;
-  const userName = auth.userName;
+  const { userName, userEmail, isSocial, logout, executeWithdraw } = useAuth();
+  const [openDialog, setOpenDialog] = useState(null); // 'logout' | 'withdraw' | null
 
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const closeDialog = () => setOpenDialog(null);
+
+  const handleConfirmLogout = () => {
+    closeDialog();
+    logout('user');
+  };
 
   const handleConfirmWithdraw = () => {
-    setIsConfirmOpen(false); // 다이얼로그 먼저 닫기
+    closeDialog();
 
-    // 소셜 로그인이 아닐 경우에만 비밀번호를 물어봅니다.
-    if (!auth.isSocial) {
-      const password = window.prompt('계정 탈퇴를 위해 비밀번호를 입력해주세요.');
-      if (password === null) {
-        // 사용자가 '취소'를 누른 경우
-        toast('탈퇴가 취소되었습니다.');
-        return;
-      }
-      auth.executeWithdraw(password);
-    } else {
-      // 소셜 로그인이면 비밀번호 없이 바로 탈퇴 실행
-      auth.executeWithdraw(null);
+    // 소셜 로그인이면 비밀번호 없이 바로 탈퇴합니다.
+    if (isSocial) {
+      executeWithdraw(null);
+      return;
     }
+
+    const password = window.prompt('계정 탈퇴를 위해 비밀번호를 입력해주세요.');
+    if (password === null) {
+      toast('탈퇴가 취소되었습니다.');
+      return;
+    }
+    executeWithdraw(password);
   };
 
   return (
-    <div className="p-4 h-full flex flex-col">
-      {/* 1. 계정 정보 영역 (남은 공간을 모두 차지) */}
-      <div className="grow">
-        <div className="bg-[#0D1117] p-4 mt-4 rounded-3xl shadow-md border border-[#6B6B6B]">
-          <h3 className="text-lg font-semibold text-white mb-2">계정 정보</h3>
-          <div className="flex justify-between items-center py-2">
-            <span className="text-white">이름</span>
-            <span className="font-medium text-[#63FF70]">{userName}</span>
-          </div>
-          <div className="flex justify-between items-center py-2">
-            {auth.isSocial ? (
-              <span className="text-[#FBD300] font-bold">카카오 로그인</span>
-            ) : (
-              <span className="text-white">이메일</span>
-            )}
-            <span className="font-medium text-gray-400">{userEmail}</span>
-          </div>
+    <div className="px-4.5 pb-6">
+      <div className="flex items-center gap-3.5 pt-3">
+        <div
+          className="w-13 h-13 grid place-items-center rounded-card bg-surface-1 text-xl font-bold text-accent-text shrink-0"
+          aria-hidden="true"
+        >
+          {userName?.trim().charAt(0)}
+        </div>
+        <div className="min-w-0">
+          <p className="text-[17px] leading-snug font-bold tracking-tight text-ink truncate">{userName}</p>
+          {isSocial && (
+            <p className="mt-0.5 flex items-center gap-1.25 text-[13px] text-ink-3">
+              <KakaoBadge />
+              카카오 계정으로 로그인
+            </p>
+          )}
         </div>
       </div>
 
-      {/* 2. 하단 버튼 영역 (flex 컨테이너의 맨 아래에 위치) */}
-      {/* mt-auto: 상단에 자동 마진을 주어 아래로 밀어냅니다. */}
-      <div className="mt-auto">
-        <div className="space-y-3 p-4">
-          <button
-            onClick={() => auth.logout('user')}
-            className="block text-red-500 hover:text-red-400 transition-colors text-sm"
-          >
-            로그아웃
-          </button>
+      <Section title="정보">
+        <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" className={`${ROW} ${PRESSABLE} text-ink`}>
+          <span className="grow">개인정보처리방침</span>
+          <ChevronRight className="w-4 h-4 text-ink-3" aria-hidden="true" />
+        </a>
+        {userEmail && (
+          <>
+            <Divider />
+            <div className={`${ROW} text-ink`}>
+              <span className="grow shrink-0">이메일</span>
+              <span className="min-w-0 truncate text-sm text-ink-3">{userEmail}</span>
+            </div>
+          </>
+        )}
+      </Section>
 
-          <button
-            onClick={() => setIsConfirmOpen(true)}
-            className="block text-gray-400 hover:text-white transition-colors text-sm"
-          >
-            계정 탈퇴
-          </button>
-          <a
-            href="https://sites.google.com/view/squadbuilder-privacypolicy"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block text-xs text-gray-400 underline hover:text-gray-200 transition-colors"
-          >
-            개인정보처리방침
-          </a>
-        </div>
-      </div>
+      <Section title="계정">
+        <button type="button" onClick={() => setOpenDialog('logout')} className={`${ROW} ${PRESSABLE} text-ink`}>
+          로그아웃
+        </button>
+        <Divider />
+        <button type="button" onClick={() => setOpenDialog('withdraw')} className={`${ROW} ${PRESSABLE} text-danger`}>
+          계정 탈퇴
+        </button>
+      </Section>
+
       <ConfirmDialog
-        isOpen={isConfirmOpen}
-        onClose={() => setIsConfirmOpen(false)}
+        isOpen={openDialog === 'logout'}
+        onClose={closeDialog}
+        onConfirm={handleConfirmLogout}
+        title="로그아웃"
+        message="로그아웃할까요?"
+        confirmText="로그아웃"
+        confirmVariant="neutral"
+      />
+      <ConfirmDialog
+        isOpen={openDialog === 'withdraw'}
+        onClose={closeDialog}
         onConfirm={handleConfirmWithdraw}
         title="계정 탈퇴"
-        message={'정말로 계정을 탈퇴하시겠습니까?\n모든 팀과 선수 정보가 삭제되며, 이 작업은 되돌릴 수 없습니다.'}
-        confirmText="탈퇴"
-        cancelText="취소"
+        message={'탈퇴하면 이 계정으로 만든 팀과 라인업을\n더 이상 볼 수 없어요. 탈퇴할까요?'}
+        confirmText="탈퇴하기"
       />
     </div>
   );

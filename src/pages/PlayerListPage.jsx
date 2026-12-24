@@ -7,14 +7,9 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import { Users, Loader2, Plus, Edit, CircleX } from 'lucide-react';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import PlayerFormModal from '../components/PlayerFormModal';
+import Button from '../components/common/Button';
+import PositionTag from '../components/common/PositionTag';
 import { compareByPosition } from '../utils/positions';
-
-const POSITION_COLORS = {
-  FW: 'text-red-600', // 공격수 - 빨강
-  MF: 'text-green-600', // 미드필더 - 초록
-  DF: 'text-blue-600', // 수비수 - 파랑
-  GK: 'text-yellow-500', // 골키퍼 - 노랑
-};
 
 const PlayerListPage = ({ team, teamId }) => {
   const api = useApiClient();
@@ -158,7 +153,7 @@ const PlayerListPage = ({ team, teamId }) => {
 
   return (
     // 💡 [수정] main 태그가 스크롤을 담당하므로, 여기서는 overflow-y-auto를 제거합니다.
-    <div className="p-4 relative">
+    <div className="px-4.5 py-4 relative">
       <LoadingOverlay
         isActive={loading}
         mainText="선수 목록 로딩 중..."
@@ -174,47 +169,44 @@ const PlayerListPage = ({ team, teamId }) => {
         mainText="선수 삭제 중..."
         subText="선택하신 선수를 팀에서 제외하고 있습니다."
       />
-      <h2 className="text-3xl font-bold flex items-center mb-6 text-white">{teamName}</h2>
-      <div className="flex items-center text-gray-600 mb-4">
-        <Users className="w-5 h-5 mr-2 text-[#63FF70]" />
-        <span className="text-lg text-[#D9D9D9]">선수 목록 ({playerCount}명)</span>
+      <h2 className="text-headline font-bold flex items-center mb-4 text-ink">{teamName}</h2>
+      <div className="flex items-center mb-4">
+        <Users className="w-5 h-5 mr-2 text-accent-text" />
+        <span className="text-body text-ink-2">선수 목록 ({playerCount}명)</span>
       </div>
 
       {/* 🔑 새 선수 등록 버튼 (폼 열림/닫힘 제어) */}
-      <button
-        onClick={handleCreateClick}
-        className="py-1 px-3 font-medium rounded-lg shadow-md transition duration-200 flex items-center mb-6 border bg-[#0D1117] text-white"
-      >
-        <Plus className="w-5 h-5 mr-1" /> 새 선수 등록
-      </button>
+      <Button variant="neutral" onClick={handleCreateClick} className="w-full mb-5">
+        <Plus className="w-5 h-5" /> 새 선수 등록
+      </Button>
 
       {!loading && !error && (
         <>
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {players.length === 0 ? (
-              <p className="text-gray-500">등록된 선수가 없습니다.</p>
+              <p className="text-sm text-ink-2">등록된 선수가 없습니다.</p>
             ) : (
               sortedPlayers.map((player) => (
                 <div
                   key={player.playerId}
-                  className="bg-[#0D1117] p-4 border border-[#6B6B6B] rounded-3xl shadow-sm flex justify-between items-center"
+                  className="bg-surface-1 py-3 pl-4 pr-1.5 rounded-card flex justify-between items-center"
                 >
                   {/* 선수 정보 */}
                   <div>
-                    <p className="text-lg font-semibold text-white flex items-center">
-                      <span className={`text-lg mr-2 ${POSITION_COLORS[player.position]}`}>{player.position}</span>
+                    <p className="text-title font-semibold text-ink flex items-center">
+                      <PositionTag position={player.position} className="mr-2" />
                       {player.name}
                     </p>
                     {/* 💡 [수정] 'number' 속성 대신 'backNumber'만 참조하도록 통일합니다. */}
-                    <p className="text-sm text-[#D9D9D9]">등번호: {player.backNumber}</p>
+                    <p className="mt-0.5 text-label text-ink-3">등번호: {player.backNumber}</p>
                   </div>
 
                   {/* 🔑 수정/삭제 버튼 그룹 */}
-                  <div className="space-x-2 flex items-center">
+                  <div className="flex items-center shrink-0">
                     {/* 수정 버튼 */}
                     <button
                       onClick={() => handleEditClick(player)}
-                      className="text-[#A7A8A6] hover:text-blue-100 p-2 rounded-full hover:bg-blue-900 transition duration-150"
+                      className="w-11 h-11 grid place-items-center rounded-full text-ink-2 hover:text-ink transition duration-150"
                       aria-label={`${player.name} 수정`}
                     >
                       <Edit className="w-5 h-5" />
@@ -223,7 +215,7 @@ const PlayerListPage = ({ team, teamId }) => {
                     {/* 삭제 버튼 */}
                     <button
                       onClick={() => handleDeleteClick(player.playerId, player.name)}
-                      className="text-red-500 hover:text-red-100 p-2 rounded-full hover:bg-red-900 transition duration-150"
+                      className="w-11 h-11 grid place-items-center rounded-full text-ink-2 hover:text-danger transition duration-150"
                       aria-label={`${player.name} 삭제`}
                       disabled={!!isDeleting}
                     >

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import backArrowIcon from '../../assets/arrow_back.svg';
+import { ChevronLeft } from 'lucide-react';
 import { useHeaderActions } from '../../context/HeaderActionsContext.jsx';
 
 const Header = () => {
@@ -13,7 +13,8 @@ const Header = () => {
   };
 
   let pageTitle = '팀 관리';
-  const showBackButton = location.pathname !== '/teams' && location.pathname !== '/profile';
+  const isProfilePage = location.pathname === '/profile'; // 제목을 왼쪽에 크게 표시합니다.
+  const showBackButton = location.pathname !== '/teams' && !isProfilePage;
 
   if (location.pathname.startsWith('/teams')) {
     if (location.pathname === '/teams') {
@@ -25,26 +26,24 @@ const Header = () => {
     } else {
       pageTitle = '팀 상세 정보';
     }
-  } else if (location.pathname === '/profile') {
+  } else if (isProfilePage) {
     pageTitle = '내 정보';
   }
 
   return (
-    <header className="bg-black border-b border-[#6B6B6B] fixed top-0 left-0 w-full md:max-w-md md:left-1/2 md:-translate-x-1/2 z-10 h-14">
-      <div className="max-w-sm mx-auto px-4">
-        <div className="flex justify-between items-center h-14">
-          {/* 왼쪽 영역 (뒤로가기 버튼 + 페이지 제목) */}
-          <div className="flex items-center">
-            {showBackButton && (
-              <button onClick={handleBack} className="p-2 -ml-2">
-                <img src={backArrowIcon} alt="뒤로 가기" className="w-6 h-6" />
-              </button>
-            )}
-            <div className="text-white font-bold text-lg tracking-wider">{pageTitle}</div>
-          </div>
-          {/* 오른쪽 영역 (컨텍스트에서 받은 버튼 렌더링) */}
-          <div className="flex items-center">{actions}</div>
+    <header className="bg-canvas fixed top-0 left-0 w-full md:max-w-md md:left-1/2 md:-translate-x-1/2 z-10 h-14">
+      {/* 양옆 칸의 너비를 같게 두어 가운데 제목이 밀리지 않게 합니다. */}
+      <div className="h-full px-1.5 grid grid-cols-[1fr_auto_1fr] items-center">
+        <div>
+          {isProfilePage && <h1 className="pl-3 text-[17px] font-bold tracking-tight text-ink">{pageTitle}</h1>}
+          {showBackButton && (
+            <button onClick={handleBack} className="w-11 h-11 grid place-items-center text-ink" aria-label="뒤로 가기">
+              <ChevronLeft className="w-6 h-6" />
+            </button>
+          )}
         </div>
+        <div className="text-title font-semibold text-ink">{!isProfilePage && pageTitle}</div>
+        <div className="flex justify-end">{actions}</div>
       </div>
     </header>
   );
