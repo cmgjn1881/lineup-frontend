@@ -96,7 +96,7 @@ export const useFormationManager = ({
       } else {
         response = await api.saveTeamFormation(formationSaveData);
         toast.success(`포메이션 "${nameToDisplay}"이(가) 성공적으로 저장되었습니다!`);
-        setEditingFormationId(response.data.formationId);
+        setEditingFormationId(response.data); // 서버는 생성된 ID 숫자만 응답합니다.
       }
       setCurrentFormationName(nameToDisplay);
       setNewFormationName('');
