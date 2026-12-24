@@ -1,0 +1,165 @@
+import { expect } from '@playwright/test';
+
+export const TEAMS = [
+  { teamId: 1, name: 'FC테스트', createdAt: '2026-01-01T00:00:00' },
+  { teamId: 2, name: '다른팀', createdAt: '2026-01-01T00:00:00' },
+];
+
+// 기본 4-3-3 배치의 [x, y] 좌표(%)
+const POSITIONS = [
+  [50, 92], [84, 79], [64, 78], [36, 78], [16, 79], [68, 50], [50, 64], [32, 50], [84, 15], [50, 9], [16, 15],
+];
+
+const PLAYERS = POSITIONS.map((_, i) => ({
+  playerId: i + 1,
+  name: `선수${i + 1}`,
+  number: i + 1,
+  position: i === 0 ? 'GK' : 'MF',
+}));
+
+const SAVED_FORMATION = {
+  formationId: 7,
+  name: '저장된 전술',
+  createdAt: '2026-01-01T00:00:00',
+  referees: { 1: '김심판' },
+  placements: POSITIONS.map(([x, y], i) => ({
+    playerId: i + 1,
+    playerName: `선수${i + 1}`,
+    playerBackNumber: i + 1,
+    quarter: 1,
+    coordX: x * 10,
+    coordY: y * 10,
+  })),
+};
+
+// 모든 API 요청을 가짜 응답으로 대체하고, 요청 기록('GET /api/teams' 형태)을 반환합니다.
+// 응답 형식은 백엔드(lineup-maker-api)의 Controller와 Response DTO에 맞춥니다. 백엔드가 바뀌면 함께 수정하세요.
+export const mockApi = async (page, { teamsFail = false } = {}) => {
+  const calls = [];
+  let nextId = 100;
+  let teams = [...TEAMS];
+  let players = [...PLAYERS];
+  let formations = [SAVED_FORMATION];
+
+  const handlers = [
+    ['GET', /^\/api\/teams$/, () => (teamsFail ? { status: 500, json: {} } : { json: teams })],
+    ['POST', /^\/api\/teams$/, (_, body) => {
+      const team = { teamId: nextId++, name: body.name, createdAt: '2026-02-01T00:00:00Z' };
+      teams = [team, ...teams];
+      return { status: 201, json: team };
+    }],
+    ['DELETE', /^\/api\/teams\/(\d+)$/, ([teamId]) => {
+      teams = teams.filter((team) => team.teamId !== teamId);
+      return { status: 204 };
+    }],
+    ['GET', /^\/api\/teams\/(\d+)\/players$/, () => ({ json: players })],
+    // 요청은 backNumber, 응답은 number를 사용합니다.
+    ['POST', /^\/api\/teams\/(\d+)\/players$/, ([teamId], { name, position, backNumber }) => {
+      const player = { playerId: nextId++, teamId, name, position, number: backNumber };
+      players = [...players, player];
+      return { status: 201, json: player };
+    }],
+    ['PUT', /^\/api\/teams\/(\d+)\/players\/(\d+)$/, ([, playerId], { name, position, backNumber }) => {
+      players = players.map((p) => (p.playerId === playerId ? { ...p, name, position, number: backNumber } : p));
+      return { json: players.find((p) => p.playerId === playerId) };
+    }],
+    ['DELETE', /^\/api\/teams\/(\d+)\/players\/(\d+)$/, ([, playerId]) => {
+      players = players.filter((p) => p.playerId !== playerId);
+      return { status: 204 };
+    }],
+    ['GET', /^\/api\/formation$/, () => ({ json: formations })],
+    ['GET', /^\/api\/formation\/(\d+)$/, ([id]) => ({ json: formations.find((f) => f.formationId === id) })],
+    // 저장과 수정은 객체가 아니라 포메이션 ID 숫자만 응답합니다.
+    ['POST', /^\/api\/formation$/, (_, body) => {
+      const formationId = nextId++;
+      formations = [...formations, { ...body, formationId, createdAt: '2026-02-01T00:00:00Z' }];
+      return { status: 201, json: formationId };
+    }],
+    ['PUT', /^\/api\/formation\/(\d+)$/, ([id], body) => {
+      formations = formations.map((f) => (f.formationId === id ? { ...f, ...body } : f));
+      return { json: id };
+    }],
+    ['DELETE', /^\/api\/formation\/(\d+)$/, ([id]) => {
+      formations = formations.filter((f) => f.formationId !== id);
+      return { status: 204 };
+    }],
+  ];
+
+  // 테스트 서버 밖으로 나가는 요청은 모두 막습니다.
+  await page.route(
+    (url) => url.hostname !== 'localhost' && url.protocol.startsWith('http'),
+    (route) => route.abort()
+  );
+  // API 서버 주소와 관계없이 가로채므로, 로컬 백엔드가 켜져 있어도 요청이 전달되지 않습니다.
+  await page.route((url) => url.pathname.startsWith('/api/'), (route) => {
+    const request = route.request();
+    const method = request.method();
+    const { pathname } = new URL(request.url());
+    calls.push(`${method} ${pathname}`);
+
+    for (const [handlerMethod, pattern, respond] of handlers) {
+      const match = method === handlerMethod && pathname.match(pattern);
+      if (match) return route.fulfill(respond(match.slice(1).map(Number), request.postDataJSON()));
+    }
+    return route.fulfill({ status: 404, json: { message: `준비되지 않은 API: ${method} ${pathname}` } });
+  });
+  return calls;
+};
+
+export const login = (page) =>
+  page.addInitScript(() => {
+    localStorage.setItem('accessToken', 'test');
+    localStorage.setItem('refreshToken', 'test');
+    localStorage.setItem('userName', '테스터');
+  });
+
+export const button = (page, name) => page.getByRole('button', { name, exact: true });
+
+// 팀 목록 → 팀 상세 → 포메이션 순서로 이동합니다.
+export const openFormation = async (page) => {
+  await page.goto('/#/teams');
+  await page.locator('a[href="#/teams/1"]').click();
+  await page.locator('a[href="#/teams/1/formation"]').click();
+  await expect(icons(page)).toHaveCount(11);
+};
+
+export const icons = (page) => page.locator('.cursor-grab');
+
+export const loadSavedFormation = async (page) => {
+  await button(page, '포메이션 불러오기').click();
+  await page.getByText('저장된 전술', { exact: true }).click();
+  await expect(icons(page).nth(6)).toContainText('선수7');
+};
+
+// 11개 슬롯의 위치와 포지션 이름
+export const getSlots = (page) =>
+  icons(page).evaluateAll((elements) =>
+    elements.map((el) => ({
+      left: el.parentElement.style.left,
+      top: el.parentElement.style.top,
+      position: el.children[0].textContent.trim(),
+    }))
+  );
+
+export const iconCenter = async (page, index) => {
+  const box = await icons(page).nth(index).boundingBox();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+export const dragIcon = async (page, index, to) => {
+  const from = await iconCenter(page, index);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+};
+
+export const expectLeaveWarning = async (page) => {
+  await page.evaluate(() => window.history.back());
+  await expect(page.getByRole('heading', { name: '페이지를 나가시겠습니까?' })).toBeVisible();
+};
+
+export const expectLeavesFreely = async (page) => {
+  await page.evaluate(() => window.history.back());
+  await expect(page).toHaveURL(/#\/teams\/1$/);
+};
