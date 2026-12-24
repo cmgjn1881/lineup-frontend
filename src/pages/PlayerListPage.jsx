@@ -4,15 +4,34 @@ import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import { Users, Loader2, Plus, Edit, CircleX } from 'lucide-react';
+import { CircleX, Edit, Search } from 'lucide-react';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import PlayerFormModal from '../components/PlayerFormModal';
 import Button from '../components/common/Button';
-import PositionTag from '../components/common/PositionTag';
-import { compareByPosition } from '../utils/positions';
+import Skeleton from '../components/common/Skeleton';
+import TextInput from '../components/common/TextInput';
+import Shirt from '../components/Shirt';
+import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
+import { getPositionGroup } from '../utils/positions';
 
-const PlayerListPage = ({ team, teamId }) => {
+const PLAYER_GROUPS = [
+  { key: 'GK', label: '골키퍼' },
+  { key: 'DF', label: '수비수' },
+  { key: 'MF', label: '미드필더' },
+  { key: 'FW', label: '공격수' },
+  { key: 'ETC', label: '기타' }, // 알 수 없는 포지션도 목록에서 빠지지 않게 합니다.
+];
+
+const getGroupKey = ({ position }) => {
+  const group = getPositionGroup(position);
+  return PLAYER_GROUPS.some(({ key }) => key === group) ? group : 'ETC';
+};
+
+const PlayerListPage = ({ teamId }) => {
   const api = useApiClient();
+  const { setActions, setTitle } = useHeaderActions();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('ALL');
 
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -111,7 +130,6 @@ const PlayerListPage = ({ team, teamId }) => {
       fetchPlayers();
     } catch (err) {
       const errorMessage = err.response?.data?.message || '선수 삭제에 실패했습니다. (권한 확인)';
-      setError(errorMessage);
       toast.error(errorMessage);
     } finally {
       setIsDeleting(null);
@@ -146,19 +164,36 @@ const PlayerListPage = ({ team, teamId }) => {
     }
   }, [teamId, fetchPlayers]);
 
-  const teamName = team.name;
-  const playerCount = players.length;
+  // 헤더에 제목과 '추가' 버튼을 표시합니다.
+  useEffect(() => {
+    setTitle('선수 관리');
+    setActions(
+      <button type="button" onClick={handleCreateClick} className="h-11 px-3 text-body font-semibold text-accent-text">
+        추가
+      </button>
+    );
+    return () => {
+      setTitle(null);
+      setActions(null);
+    };
+  }, [setTitle, setActions]);
 
-  const sortedPlayers = [...players].sort(compareByPosition);
+  const isFirstLoading = loading && players.length === 0;
+
+  const keyword = search.trim().toLowerCase();
+  const groups = PLAYER_GROUPS.map((group) => ({ ...group, players: players.filter((p) => getGroupKey(p) === group.key) }));
+  const visibleGroups = groups
+    .filter(({ key }) => filter === 'ALL' || filter === key)
+    .map((group) => ({
+      ...group,
+      players: group.players
+        .filter(({ name, backNumber }) => name.toLowerCase().includes(keyword) || String(backNumber) === keyword)
+        .sort((a, b) => a.backNumber - b.backNumber),
+    }))
+    .filter((group) => group.players.length > 0);
 
   return (
-    // 💡 [수정] main 태그가 스크롤을 담당하므로, 여기서는 overflow-y-auto를 제거합니다.
-    <div className="px-4.5 py-4 relative">
-      <LoadingOverlay
-        isActive={loading}
-        mainText="선수 목록 로딩 중..."
-        subText="팀의 선수 정보를 불러오고 있습니다."
-      />
+    <div className="pb-6">
       <LoadingOverlay
         isActive={isSubmitting}
         mainText={editingPlayer?.playerId ? '선수 정보 수정 중...' : '새 선수 등록 중...'}
@@ -169,68 +204,98 @@ const PlayerListPage = ({ team, teamId }) => {
         mainText="선수 삭제 중..."
         subText="선택하신 선수를 팀에서 제외하고 있습니다."
       />
-      <h2 className="text-headline font-bold flex items-center mb-4 text-ink">{teamName}</h2>
-      <div className="flex items-center mb-4">
-        <Users className="w-5 h-5 mr-2 text-accent-text" />
-        <span className="text-body text-ink-2">선수 목록 ({playerCount}명)</span>
+
+      {/* 스크롤해도 검색과 필터는 위에 고정됩니다. */}
+      <div className="sticky top-0 z-5 bg-canvas pt-1 pb-3">
+        <div className="mx-4.5 relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-3" aria-hidden="true" />
+          <TextInput
+            type="search"
+            className="h-10.5 pl-9"
+            placeholder="이름, 등번호로 검색"
+            aria-label="선수 검색"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="mt-1.5 px-4.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          {[{ key: 'ALL', label: '전체', players }, ...groups.filter((g) => g.key !== 'ETC' || g.players.length > 0)].map(
+            ({ key, label, players: groupPlayers }) => (
+              // 보이는 칩보다 위아래로 넓게 눌리도록 버튼 높이를 44px로 둡니다.
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                aria-pressed={filter === key}
+                className="h-11 flex items-center shrink-0"
+              >
+                <span
+                  className={`h-7.5 px-3 rounded-full flex items-center text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${
+                    filter === key ? 'bg-white text-black' : 'bg-surface-2 text-ink-2'
+                  }`}
+                >
+                  {key === 'ALL' || key === 'ETC' ? label : key} {groupPlayers.length}
+                </span>
+              </button>
+            )
+          )}
+        </div>
       </div>
 
-      {/* 🔑 새 선수 등록 버튼 (폼 열림/닫힘 제어) */}
-      <Button variant="neutral" onClick={handleCreateClick} className="w-full mb-5">
-        <Plus className="w-5 h-5" /> 새 선수 등록
-      </Button>
-
-      {!loading && !error && (
-        <>
-          <div className="space-y-2.5">
-            {players.length === 0 ? (
-              <p className="text-sm text-ink-2">등록된 선수가 없습니다.</p>
-            ) : (
-              sortedPlayers.map((player) => (
-                <div
-                  key={player.playerId}
-                  className="bg-surface-1 py-3 pl-4 pr-1.5 rounded-card flex justify-between items-center"
-                >
-                  {/* 선수 정보 */}
-                  <div>
-                    <p className="text-title font-semibold text-ink flex items-center">
-                      <PositionTag position={player.position} className="mr-2" />
-                      {player.name}
-                    </p>
-                    {/* 💡 [수정] 'number' 속성 대신 'backNumber'만 참조하도록 통일합니다. */}
-                    <p className="mt-0.5 text-label text-ink-3">등번호: {player.backNumber}</p>
-                  </div>
-
-                  {/* 🔑 수정/삭제 버튼 그룹 */}
-                  <div className="flex items-center shrink-0">
-                    {/* 수정 버튼 */}
-                    <button
-                      onClick={() => handleEditClick(player)}
-                      className="w-11 h-11 grid place-items-center rounded-full text-ink-2 hover:text-ink transition duration-150"
-                      aria-label={`${player.name} 수정`}
-                    >
-                      <Edit className="w-5 h-5" />
-                    </button>
-
-                    {/* 삭제 버튼 */}
-                    <button
-                      onClick={() => handleDeleteClick(player.playerId, player.name)}
-                      className="w-11 h-11 grid place-items-center rounded-full text-ink-2 hover:text-danger transition duration-150"
-                      aria-label={`${player.name} 삭제`}
-                      disabled={!!isDeleting}
-                    >
-                      {isDeleting === player.playerId ? (
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                      ) : (
-                        <CircleX className="w-5 h-5" />
-                      )}
-                    </button>
-                  </div>
+      {error ? (
+        <div className="px-4.5 py-10 text-center">
+          <p className="text-sm text-ink-2">{error}</p>
+          <Button variant="secondary" onClick={fetchPlayers} className="mt-4 mx-auto">
+            다시 시도
+          </Button>
+        </div>
+      ) : isFirstLoading ? (
+        <div className="px-4.5" aria-label="선수 목록 로딩 중">
+          {[1, 2, 3, 4, 5, 6].map((key) => (
+            <div key={key} className="py-2.5 flex items-center gap-3">
+              <Skeleton className="w-9 h-9 rounded-control" />
+              <Skeleton className="w-24 h-3 rounded-tag" />
+            </div>
+          ))}
+        </div>
+      ) : visibleGroups.length === 0 ? (
+        <p className="py-12 text-center text-sm text-ink-2">
+          {players.length === 0 ? '등록된 선수가 없습니다.' : '조건에 맞는 선수가 없습니다.'}
+        </p>
+      ) : (
+        visibleGroups.map(({ key, label, players: groupPlayers }) => (
+          <section key={key} className="px-4.5 pb-3">
+            <h2 className="pt-1 text-[13px] font-semibold text-ink-3">
+              {label} {groupPlayers.length}
+            </h2>
+            {groupPlayers.map((player) => (
+              <div key={player.playerId} className="py-1.5 flex items-center gap-3">
+                <Shirt number={player.backNumber} isGoalkeeper={key === 'GK'} className="w-9 h-9" />
+                <div className="grow min-w-0">
+                  <p className="text-body font-semibold text-ink truncate">{player.name}</p>
+                  <p className="text-label text-ink-3">등번호 {player.backNumber}</p>
                 </div>
-              ))
-            )}
-          </div>
-        </>
+                <div className="flex shrink-0 -mr-3">
+                  <button
+                    onClick={() => handleEditClick(player)}
+                    className="w-11 h-11 grid place-items-center rounded-full text-ink-3 hover:text-ink transition duration-150"
+                    aria-label={`${player.name} 수정`}
+                  >
+                    <Edit className="w-4.5 h-4.5" />
+                  </button>
+                  <button
+                    onClick={() => handleDeleteClick(player.playerId, player.name)}
+                    className="w-11 h-11 grid place-items-center rounded-full text-ink-3 hover:text-danger transition duration-150"
+                    aria-label={`${player.name} 삭제`}
+                    disabled={!!isDeleting}
+                  >
+                    <CircleX className="w-4.5 h-4.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </section>
+        ))
       )}
       {/* 열 때마다 새로 마운트하여 이전 입력값이 남지 않도록 합니다. */}
       {isFormModalOpen && (

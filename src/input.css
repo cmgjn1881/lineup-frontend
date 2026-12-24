@@ -39,6 +39,12 @@
   --color-grass-b: #153521;
   --color-chalk: #ffffff52;
 
+  /* 공유 카드 */
+  --color-share-card: #0f0a1c;
+  --color-share-accent: #c9a6ff;
+  --color-share-text: #b7b0c8;
+  --color-share-muted: #7e7893;
+
   --radius-tag: 5px;
   --radius-small: 8px;
   --radius-control: 12px;
@@ -56,6 +62,23 @@
   --ease-spring: cubic-bezier(0.3, 1.25, 0.5, 1);
   --animate-fade-in: fade-in 0.2s ease-out;
 
+  --animate-slide-up: slide-up 0.25s ease-out;
+  --animate-wobble: wobble 1.2s ease-in-out infinite;
+
+  @keyframes slide-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes wobble {
+    0%,
+    100% {
+      rotate: -3deg;
+    }
+    50% {
+      rotate: 3deg;
+    }
+  }
   @keyframes fade-in {
     from {
       opacity: 0;

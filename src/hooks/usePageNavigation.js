@@ -14,9 +14,11 @@ export const usePageNavigation = (isDirty, onResetConfirm) => {
     cancelText: '취소',
   });
 
-  // 변경 사항이 있을 때만 페이지 이동을 막는 Blocker 설정
+  // 변경 사항이 있을 때만 페이지 이동을 막습니다.
+  // REPLACE는 저장하거나 불러온 포메이션에 맞춰 주소만 바꾸는 경우이므로 막지 않습니다.
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => isDirty && currentLocation.pathname !== nextLocation.pathname
+    ({ currentLocation, nextLocation, historyAction }) =>
+      isDirty && historyAction !== 'REPLACE' && currentLocation.pathname !== nextLocation.pathname
   );
 
   // Blocker의 상태가 'blocked'일 때 모달을 띄움

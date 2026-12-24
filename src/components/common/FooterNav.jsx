@@ -21,13 +21,13 @@ const FooterNav = () => {
     // 💡 [핵심 수정] 다시 fixed 포지셔닝을 사용하여 뷰포트 하단에 고정합니다.
     <footer className="fixed bottom-0 left-0 w-full bg-canvas border-t border-line z-20 md:max-w-md md:left-1/2 md:-translate-x-1/2">
       <div className="max-w-sm mx-auto flex justify-around items-center h-16">
-        {/* 1. 팀 관리 (TeamPage) 버튼 */}
+        {/* 1. 홈 (HomePage) 버튼 */}
         <Link // 🔑 a 태그 대신 Link 사용
           to="/teams" // 🔑 HashRouter이므로 '#/' 제거
           className={`flex flex-col items-center justify-center p-2 text-caption font-semibold transition duration-150 
             ${currentPath.startsWith('/teams') ? 'text-ink' : 'text-ink-3 hover:text-ink-2'}`}
         >
-          <House className="w-6 h-6 mb-1" />팀 관리
+          <House className="w-6 h-6 mb-1" />홈
         </Link>
 
         {/* 2. 내 정보 (ProfilePage) 버튼 */}

@@ -137,7 +137,7 @@ export class ApiClient {
   saveTeamFormation = (formationData) => this.client.post(`/formation`, formationData);
   updateFormation = (formationId, formationData) => this.client.put(`/formation/${formationId}`, formationData);
   deleteFormation = (formationId) => this.client.delete(`/formation/${formationId}`);
-  getFormationList = (teamId) => this.client.get(`/formation`, { params: { teamId: teamId } });
+  getFormationList = (teamId) => this.client.get(`/formation`, { params: { teamId, sort: 'createdAt' } });
   getFormationDetail = (formationId) => this.client.get(`/formation/${formationId}`);
 
   // 💡 [수정] 소셜 로그인 API

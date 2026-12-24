@@ -406,7 +406,6 @@ export const useFormationDrag = (referees) => {
     activeQuarter,
     setActiveQuarter: handleQuarterChange,
     draggingId,
-    pitchRef,
     activeSlot,
     setPitchRef,
     handleMouseDown,
