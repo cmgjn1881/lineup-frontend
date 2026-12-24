@@ -3,7 +3,7 @@
 import React from 'react';
 import InstallGuide from '../components/InstallGuide';
 import KakaoLoginButton from '../components/KakaoLoginButton';
-import mainLogo from '../assets/mainlogo.svg';
+import mainLogo from '../assets/mainlogo.webp';
 import mainText from '../assets/MainText.png';
 
 const LoginPage = () => (
