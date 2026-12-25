@@ -162,7 +162,7 @@ const TeamDetailPage = ({ team, teamId }) => {
   return (
     <div className="px-4.5 pb-24">
       <div className="pt-1 flex items-center gap-3.5">
-        <TeamBadge name={team.name} size="lg" />
+        <TeamBadge size="lg" />
         <div className="min-w-0">
           <h1 className="text-headline leading-snug font-bold tracking-tight text-ink truncate">{team.name}</h1>
           <p className="min-h-5 text-[13px] text-ink-3">{playerCount !== null && `선수 ${playerCount}명`}</p>
