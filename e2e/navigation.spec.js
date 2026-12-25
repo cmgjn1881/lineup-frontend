@@ -18,6 +18,11 @@ test.describe('홈', () => {
   test('하단 메뉴는 홈과 내 정보뿐이다', async ({ page }) => {
     await page.goto('/#/teams');
     await expect(page.locator('footer').getByRole('link')).toHaveText(['홈', '내 정보']);
+    const tab = (name) => page.locator('footer').getByRole('link', { name });
+    await expect(tab('홈')).toHaveAttribute('aria-current', 'page');
+    await tab('내 정보').click();
+    await expect(tab('내 정보')).toHaveAttribute('aria-current', 'page');
+    await expect(tab('홈')).not.toHaveAttribute('aria-current');
   });
 
   test('다가오는 경기를 보여주고, 누르면 그 포메이션을 연다', async ({ page }) => {
@@ -118,13 +123,14 @@ test.describe('팀 화면', () => {
     await expect(button(page, '전체 11')).toBeVisible();
   });
 
-  test('하단 메뉴가 없고, 홈으로 돌아가면 다시 나온다', async ({ page }) => {
+  test('팀과 선수 화면에는 하단 메뉴가 없고, 홈으로 돌아가면 다시 나온다', async ({ page }) => {
     await expect(page.getByRole('link', { name: '새 라인업' })).toBeVisible();
     await expect(page.locator('footer')).toBeHidden();
     await button(page, '뒤로 가기').click();
     await expect(page.locator('footer')).toBeVisible();
     await page.goto('/#/teams/1/players');
-    await expect(page.locator('footer')).toBeVisible();
+    await expect(button(page, '전체 11')).toBeVisible();
+    await expect(page.locator('footer')).toBeHidden();
   });
 });
 

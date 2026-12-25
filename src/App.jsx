@@ -65,10 +65,8 @@ const AuthRedirect = () => {
 const AppContent = () => {
   const location = useLocation();
   const isFormationPage = location.pathname.includes('/formation');
-  const isTeamDetailPage = /^\/teams\/[^/]+\/?$/.test(location.pathname);
   const isLoginPage = location.pathname === '/';
-  const isKakaoCallback = location.pathname.startsWith('/kakao');
-  const hasFooter = !isLoginPage && !isKakaoCallback && !isFormationPage && !isTeamDetailPage;
+  const hasFooter = /^\/(teams|profile)\/?$/.test(location.pathname); // 하단 메뉴는 홈과 내 정보에만 있습니다.
   const mainRef = useRef(null);
 
   useEffect(loadFonts, []);
