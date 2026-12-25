@@ -285,7 +285,7 @@ test.describe('라인업 공유', () => {
       };
     });
 
-  test('카드에 팀, 경기, 명단, 교체 선수, 심판이 담긴다', async ({ page }) => {
+  test('카드에 팀, 경기, 현재 포지션, 명단, 심판이 담긴다', async ({ page }) => {
     await loadSavedFormation(page);
     await fillSecondQuarter(page);
     await openShare(page);
@@ -297,12 +297,15 @@ test.describe('라인업 공유', () => {
     await expect(first).toContainText('심판 김심판');
     await expect(first.getByRole('listitem')).toHaveCount(11);
     await expect(first.getByRole('listitem').first()).toContainText('선수1');
-    await expect(first).not.toContainText('교체');
+    // 경기장에는 지금 서 있는 자리를, 명단에는 포지션 그룹을 보여줍니다.
+    for (const position of ['LW', 'ST', 'RW', 'CDM', 'LCB']) {
+      await expect(first.getByText(position, { exact: true })).toHaveCount(1);
+    }
+    await expect(first.getByRole('listitem').filter({ hasText: '선수10' })).toContainText('FW');
 
-    // 2쿼터에는 선수1만 나오므로, 1쿼터에 나온 나머지가 교체 선수입니다.
     const second = card(page, '2쿼터 카드');
     await expect(second.getByRole('listitem')).toHaveCount(1);
-    await expect(second).toContainText('교체 선수2 · 선수3');
+    await expect(second).not.toContainText('선수2');
     await expect(second).not.toContainText('심판');
   });
 

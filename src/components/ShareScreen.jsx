@@ -73,18 +73,6 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
     );
   };
 
-  // 이 쿼터에는 쉬지만 다른 쿼터에는 나오는 선수
-  const getSubstitutes = (quarter) => {
-    const playingIds = new Set(playersByQuarter[quarter].map((player) => player.dbPlayerId));
-    const others = new Map();
-    filledQuarters.forEach((q) =>
-      playersByQuarter[q].forEach(({ dbPlayerId, name }) => {
-        if (!playingIds.has(dbPlayerId)) others.set(dbPlayerId, name);
-      })
-    );
-    return [...others.values()];
-  };
-
   const renderCard = (card) => {
     const props = {
       ref: (element) => {
@@ -102,7 +90,6 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
         {...props}
         quarter={card}
         players={playersByQuarter[card]}
-        substitutes={getSubstitutes(card)}
         referee={referees[card]?.trim()}
       />
     );

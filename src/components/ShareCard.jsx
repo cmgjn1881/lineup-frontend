@@ -7,21 +7,23 @@ import { getPositionGroup } from '../utils/positions';
 export const CARD_WIDTH = 304;
 export const CARD_HEIGHT = 380;
 
-const MiniPitch = ({ players = [], showNames = false }) => (
+// showLabels: 유니폼 위아래에 지금 서 있는 자리(ST, RW 등)와 이름을 표시합니다. 맨 위나 아래에 있어도 잘리지 않게 합니다.
+const MiniPitch = ({ players = [], showLabels = false }) => (
   <div className="relative h-full w-full overflow-hidden rounded-[6px] bg-grass-a">
     <PitchField />
     {players.map((player) => (
       <div
         key={player.id}
         className="absolute w-9 flex flex-col items-center -translate-x-1/2 -translate-y-1/2"
-        style={{ left: `${player.x}%`, top: `${player.y}%` }}
+        style={{ left: `${player.x}%`, top: showLabels ? `clamp(21px, ${player.y}%, 100% - 21px)` : `${player.y}%` }}
       >
+        {showLabels && <span className="text-[7px] leading-2 font-bold text-share-accent">{player.posKey}</span>}
         <Shirt
           number={player.backNumber}
           isGoalkeeper={player.posKey === 'GK'}
-          className={showNames ? 'w-5.5 h-5.5' : 'w-4 h-4'}
+          className={showLabels ? 'w-5.5 h-5.5' : 'w-4 h-4'}
         />
-        {showNames && (
+        {showLabels && (
           <span className="max-w-full text-[8px] leading-2.5 font-semibold text-white truncate">{player.name}</span>
         )}
       </div>
@@ -49,15 +51,15 @@ const ORDER = ['GK', 'DF', 'MF', 'FW'];
 const byPosition = (a, b) =>
   ORDER.indexOf(getPositionGroup(a.posKey)) - ORDER.indexOf(getPositionGroup(b.posKey)) || a.backNumber - b.backNumber;
 
-// 한 쿼터의 선발 명단. players는 자리에 배정된 선수, substitutes는 다른 쿼터에만 나오는 선수의 이름입니다.
-export const QuarterCard = ({ quarter, players, substitutes, referee, opponent, place, ...card }) => (
+// 한 쿼터의 선발 명단. players는 자리에 배정된 선수입니다.
+export const QuarterCard = ({ quarter, players, referee, opponent, place, ...card }) => (
   <Card
     {...card}
     title="STARTING XI"
     subtitle={[`${quarter}쿼터`, opponent && `vs ${opponent}`, place].filter(Boolean).join(' · ')}
   >
     <div className="grow min-h-0 px-3.5 pb-2.5 grid grid-cols-[1fr_92px] gap-2.5">
-      <MiniPitch players={players} showNames />
+      <MiniPitch players={players} showLabels />
       <ol className="min-h-0 py-0.5 grid grid-rows-11">
         {[...players].sort(byPosition).map((player) => (
           <li key={player.id} className="min-w-0 flex items-center gap-1.5 text-[10.5px] leading-4">
@@ -70,11 +72,10 @@ export const QuarterCard = ({ quarter, players, substitutes, referee, opponent, 
         ))}
       </ol>
     </div>
-    {(substitutes.length > 0 || referee) && (
-      <div className="shrink-0 px-3.5 py-2 flex justify-between gap-3 bg-accent text-[10px] leading-3.5 font-semibold text-white">
-        <span className="min-w-0 truncate">{substitutes.length > 0 && `교체 ${substitutes.join(' · ')}`}</span>
-        <span className="shrink-0">{referee && `심판 ${referee}`}</span>
-      </div>
+    {referee && (
+      <p className="shrink-0 px-3.5 py-2 bg-accent text-right text-[10px] leading-3.5 font-semibold text-white">
+        심판 {referee}
+      </p>
     )}
   </Card>
 );
