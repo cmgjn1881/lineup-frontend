@@ -13,7 +13,7 @@ import { useApiClient } from '../api/ApiClient';
 import PlayerListModal from '../components/PlayerListModal';
 import { useFormationDrag } from '../hooks/useFormationDrag';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
-import FormationNameModal from '../components/FormationNameModal';
+import SaveFormationSheet from '../components/SaveFormationSheet';
 import ShareScreen from '../components/ShareScreen';
 import QuarterStatusSheet from '../components/QuarterStatusSheet';
 import SlotSheet from '../components/SlotSheet';
@@ -452,15 +452,16 @@ const FormationPage = ({ team, teamId }) => {
         </PlayerListModal>
       )}
 
-      <FormationNameModal
-        isOpen={isSaveModalOpen}
-        onClose={handleCloseSaveModal}
-        onConfirm={handleSaveModalConfirm}
-        value={newFormationName}
-        onChange={(e) => setNewFormationName(e.target.value)}
-        match={newMatch}
-        onMatchChange={setNewMatch}
-      />
+      {isSaveModalOpen && (
+        <SaveFormationSheet
+          onClose={handleCloseSaveModal}
+          onConfirm={handleSaveModalConfirm}
+          name={newFormationName}
+          onNameChange={setNewFormationName}
+          match={newMatch}
+          onMatchChange={setNewMatch}
+        />
+      )}
 
       {/* 열 때마다 새로 마운트하여 이전 쿼터 선택이 남지 않도록 합니다. */}
       {isShareOpen && (

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { button, dragIcon, getSlots, icons, loadSavedFormation, login, mockApi, openFormation, quarterTab } from './helpers';
+import { button, dragIcon, getSlots, icons, loadSavedFormation, login, mockApi, openFormation, quarterTab, swipe } from './helpers';
 
 const CDM = 6;
 
@@ -225,16 +225,6 @@ test.describe('바텀 시트를 끌어서 닫기', () => {
     await sheet(page).evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
   });
 
-  const swipe = async (page, from, distance, stepMs = 30) => {
-    const touch = await page.context().newCDPSession(page);
-    const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
-    await send('touchStart', [from]);
-    for (let step = 1; step <= 10; step++) {
-      await send('touchMove', [{ x: from.x, y: from.y + (distance * step) / 10 }]);
-      await page.waitForTimeout(stepMs);
-    }
-    await send('touchEnd', []);
-  };
   const titlePoint = async (page) => {
     const box = await sheet(page).getByRole('heading').boundingBox();
     return { x: 100, y: box.y + box.height / 2 };

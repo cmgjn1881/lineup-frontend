@@ -7,6 +7,7 @@ const CLOSE_MS = 180;
 
 // 아래로 끌어서 닫는 시트. ref를 시트에, data-drag-handle을 마우스로도 끌 수 있는 윗부분에 붙입니다.
 // 손가락으로는 시트 어디서든 끌 수 있고, 안쪽 목록을 스크롤한 상태라면 맨 위로 돌아온 뒤에 끌립니다.
+// 시간 휠처럼 직접 위아래로 굴리는 영역에는 data-no-sheet-drag를 붙여 제외합니다.
 export const useDragToClose = (onClose) => {
   const ref = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -29,7 +30,7 @@ export const useDragToClose = (onClose) => {
     };
 
     const start = (target, y) => {
-      if (closeTimer) return;
+      if (closeTimer || target.closest('[data-no-sheet-drag]')) return;
       gesture = { y, time: performance.now(), distance: 0, isDragging: false, canDrag: getScrollTop(target) === 0 };
     };
 

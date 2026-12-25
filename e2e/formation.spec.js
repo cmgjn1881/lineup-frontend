@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
-  button, dragIcon, expectLeaveWarning, expectLeavesFreely, getSlots, iconCenter, icons, loadSavedFormation, login,
+  button, closeSaveSheet, dragIcon, expectLeaveWarning, expectLeavesFreely, getSlots, iconCenter, icons, loadSavedFormation, login,
   mockApi, openFormation, quarterTab, fillQuarter,
 } from './helpers';
 
@@ -185,7 +185,7 @@ test.describe('저장하지 않고 나가려 할 때', () => {
     await page.getByPlaceholder('이름 입력').fill('박심판');
     await tryToLeave(page);
     await button(page, '저장하기').click();
-    await button(page, '취소').click();
+    await closeSaveSheet(page);
     await saveAs(page, '새 이름');
     await expect(page).toHaveURL(/\/formation\/7$/);
     await expect(icons(page)).toHaveCount(11);
@@ -225,10 +225,21 @@ test.describe('저장 창의 포메이션 이름', () => {
     expect(calls).toContain('PUT /api/formation/7');
   });
 
+  test('이름은 필수라서 비어 있거나 공백뿐이면 저장할 수 없다', async ({ page }) => {
+    await fillQuarter(page);
+    const name = await openSaveModal(page);
+    await expect(page.getByText('포메이션 이름필수')).toBeVisible();
+    await expect(button(page, '저장')).toBeDisabled();
+    await name.fill('   ');
+    await expect(button(page, '저장')).toBeDisabled();
+    await name.fill('새 전술');
+    await expect(button(page, '저장')).toBeEnabled();
+  });
+
   test('이름을 고치다 취소하면 원래 이름으로 돌아온다', async ({ page }) => {
     await loadSavedFormation(page);
     await (await openSaveModal(page)).fill('고치던 이름');
-    await button(page, '취소').click();
+    await closeSaveSheet(page);
     await expect(await openSaveModal(page)).toHaveValue('저장된 전술');
   });
 

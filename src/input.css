@@ -93,6 +93,9 @@
   }
 }
 
+/* 세로가 짧은 휴대폰(iPhone SE의 Safari 등)에서 바텀 시트의 내용을 조금 촘촘하게 그립니다. */
+@custom-variant low (@media (max-height: 620px));
+
 /* 💡 [수정] @layer base를 사용하여 index.css의 핵심 스타일을 통합합니다. */
 @layer base {
   html {

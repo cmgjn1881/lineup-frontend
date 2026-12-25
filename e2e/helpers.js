@@ -17,7 +17,7 @@ const PLAYERS = POSITIONS.map((_, i) => ({
   position: i === 0 ? 'GK' : 'MF',
 }));
 
-const SAVED_FORMATION = {
+export const SAVED_FORMATION = {
   formationId: 7,
   teamId: 1,
   name: '저장된 전술',
@@ -152,6 +152,14 @@ export const login = (page) =>
 
 export const button = (page, name) => page.getByRole('button', { name, exact: true });
 
+// 저장 시트는 바깥(위쪽)을 눌러 닫습니다.
+export const closeSaveSheet = async (page) => {
+  await expect(page.getByRole('dialog', { name: '포메이션 저장' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(1); // 나가기 확인 창이 사라진 뒤에 누릅니다.
+  await page.mouse.click(180, 20);
+  await expect(page.getByRole('dialog')).toBeHidden();
+};
+
 // 쿼터 탭. 이름에 배정 인원이 함께 들어 있습니다. (예: '1Q 11명')
 export const quarterTab = (page, quarter) => page.getByRole('button', { name: new RegExp(`^${quarter}Q`) });
 
@@ -213,4 +221,16 @@ export const expectLeaveWarning = async (page) => {
 export const expectLeavesFreely = async (page) => {
   await page.evaluate(() => window.history.back());
   await expect(page).toHaveURL(/#\/teams\/1$/);
+};
+
+// 손가락으로 위아래로 끕니다. (hasTouch 필요)
+export const swipe = async (page, from, distance, stepMs = 30) => {
+  const touch = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', [from]);
+  for (let step = 1; step <= 10; step++) {
+    await send('touchMove', [{ x: from.x, y: from.y + (distance * step) / 10 }]);
+    await page.waitForTimeout(stepMs);
+  }
+  await send('touchEnd', []);
 };
