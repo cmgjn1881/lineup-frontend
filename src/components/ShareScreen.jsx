@@ -6,7 +6,8 @@ import { useImageShare } from '../hooks/useImageShare';
 import { formatCardDate } from '../utils/matchInfo';
 
 const QUARTERS = [1, 2, 3, 4];
-const ALL = 'all';
+const ALL = 'all'; // 4쿼터 모아보기
+const CARDS = [...QUARTERS, ALL]; // 카드를 보여주고 공유하는 순서
 const GAP = 10;
 const SIDE = 18; // 한 장일 때 카드 양옆의 여백
 const PEEK_SIDE = 34; // 여러 장일 때의 여백. 옆 카드가 살짝 보입니다.
@@ -34,12 +35,12 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
   );
   const filledQuarters = QUARTERS.filter((quarter) => playersByQuarter[quarter].length > 0);
 
-  const [selectedQuarters, setSelectedQuarters] = useState(filledQuarters);
-  const [isAll, setIsAll] = useState(false);
+  const [cards, setCards] = useState(filledQuarters); // 공유할 카드
   const [page, setPage] = useState(0);
   const [area, setArea] = useState({ width: 0, height: 0 });
   const areaRef = useRef(null);
   const pagerRef = useRef(null);
+  const addedCardRef = useRef(null);
   const cardElements = useRef(new Map());
   const { isWorking, saveImages, shareImages } = useImageShare();
 
@@ -51,7 +52,6 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
     return () => observer.disconnect();
   }, []);
 
-  const cards = isAll ? [ALL] : selectedQuarters;
   const hasMany = cards.length > 1;
   const currentPage = Math.min(page, cards.length - 1);
 
@@ -62,16 +62,19 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
 
   const goTo = (index) => pagerRef.current.scrollTo({ left: index * (width + GAP), behavior: 'smooth' });
 
-  const toggleQuarter = (quarter) => {
-    if (isAll) {
-      setIsAll(false);
-      setSelectedQuarters([quarter]);
-      return;
-    }
-    setSelectedQuarters((prev) =>
-      prev.includes(quarter) ? prev.filter((q) => q !== quarter) : [...prev, quarter].sort()
-    );
+  const toggleCard = (card) => {
+    const isAdding = !cards.includes(card);
+    addedCardRef.current = isAdding ? card : null;
+    setCards(CARDS.filter((c) => (c === card ? isAdding : cards.includes(c))));
   };
+
+  // 새로 고른 카드가 화면 밖에 추가되면 보이도록 넘깁니다.
+  useLayoutEffect(() => {
+    if (addedCardRef.current === null) return;
+    const index = cards.indexOf(addedCardRef.current);
+    addedCardRef.current = null;
+    pagerRef.current.scrollTo({ left: index * (width + GAP), behavior: 'smooth' });
+  }, [cards, width]);
 
   const renderCard = (card) => {
     const props = {
@@ -129,7 +132,7 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
         <div ref={areaRef} className="grow min-h-0 max-h-[calc((100vw-36px)*1.25)] md:max-h-[515px]">
           {cards.length === 0 ? (
             <p className="h-full grid place-items-center text-sm text-ink-3">
-              {filledQuarters.length > 0 ? '공유할 쿼터를 골라주세요' : '선수를 배정한 쿼터가 없어요'}
+              {filledQuarters.length > 0 ? '공유할 카드를 골라주세요' : '선수를 배정한 쿼터가 없어요'}
             </p>
           ) : (
             <div
@@ -158,21 +161,38 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
           )}
         </div>
 
-        <p className="shrink-0 h-4 mt-2 text-center text-xs text-ink-3">
-          {hasMany && `${currentPage + 1} / ${cards.length}`}
-        </p>
+        <div className="shrink-0 h-4 mt-2">
+          {hasMany && (
+            <div
+              role="img"
+              aria-label={`${cards.length}장 중 ${currentPage + 1}번째`}
+              className="h-full flex items-center justify-center gap-1"
+            >
+              {cards.map((card, index) => (
+                <span
+                  key={card}
+                  className={`size-1.25 rounded-full transition-colors duration-150 ${index === currentPage ? 'bg-accent' : 'bg-ink-3'}`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
         <div className="shrink-0 mt-3 px-2 flex justify-center gap-1.5">
           {QUARTERS.map((quarter) => (
             <Pill
               key={quarter}
-              isOn={!isAll && selectedQuarters.includes(quarter)}
+              isOn={cards.includes(quarter)}
               disabled={isWorking || !filledQuarters.includes(quarter)}
-              onClick={() => toggleQuarter(quarter)}
+              onClick={() => toggleCard(quarter)}
             >
               {quarter}Q
             </Pill>
           ))}
-          <Pill isOn={isAll} disabled={isWorking || filledQuarters.length === 0} onClick={() => setIsAll(true)}>
+          <Pill
+            isOn={cards.includes(ALL)}
+            disabled={isWorking || filledQuarters.length === 0}
+            onClick={() => toggleCard(ALL)}
+          >
             4쿼터 모아보기
           </Pill>
         </div>

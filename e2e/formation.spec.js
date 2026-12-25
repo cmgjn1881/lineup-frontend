@@ -317,19 +317,29 @@ test.describe('라인업 공유', () => {
     await expect(pill(page, '1Q')).toHaveAttribute('aria-pressed', 'true');
     await expect(pill(page, '2Q')).toHaveAttribute('aria-pressed', 'true');
     await expect(pill(page, '3Q')).toBeDisabled();
-    await expect(share(page).getByText('1 / 2')).toBeVisible();
+    await expect(share(page).getByRole('img', { name: '2장 중 1번째' })).toBeVisible();
 
     await card(page, '2쿼터 카드').click();
-    await expect(share(page).getByText('2 / 2')).toBeVisible();
+    await expect(share(page).getByRole('img', { name: '2장 중 2번째' })).toBeVisible();
 
+    // 모아보기는 쿼터 선택과 상관없이 켜고 끄며, 켜면 그 카드로 넘어갑니다.
+    await card(page, '1쿼터 카드').click();
+    await expect(share(page).getByRole('img', { name: '2장 중 1번째' })).toBeVisible();
     await pill(page, '4쿼터 모아보기').click();
-    await expect(share(page).getByRole('group')).toHaveCount(1);
-    await expect(card(page, '4쿼터 모아보기 카드')).toBeVisible();
+    await expect(share(page).getByRole('img', { name: '3장 중 3번째' })).toBeVisible();
+    await expect(card(page, '4쿼터 모아보기 카드')).toBeInViewport({ ratio: 0.99 });
+    await expect(pill(page, '1Q')).toHaveAttribute('aria-pressed', 'true');
+    await expect(pill(page, '2Q')).toHaveAttribute('aria-pressed', 'true');
 
     await pill(page, '1Q').click();
+    await pill(page, '2Q').click();
     await expect(share(page).getByRole('group')).toHaveCount(1);
+    await expect(card(page, '4쿼터 모아보기 카드')).toBeInViewport({ ratio: 0.99 });
     await pill(page, '1Q').click();
-    await expect(share(page).getByText('공유할 쿼터를 골라주세요')).toBeVisible();
+    await expect(share(page).getByRole('img', { name: '2장 중 1번째' })).toBeVisible();
+    await pill(page, '1Q').click();
+    await pill(page, '4쿼터 모아보기').click();
+    await expect(share(page).getByText('공유할 카드를 골라주세요')).toBeVisible();
     await expect(pill(page, '공유하기')).toBeDisabled();
     await expect(pill(page, '이미지 저장')).toBeDisabled();
 
@@ -366,7 +376,7 @@ test.describe('라인업 공유', () => {
     expect((await download).suggestedFilename()).toBe('formation_Q1.png');
   });
 
-  test('휴대폰에서는 고른 쿼터를 모두 공유하고, 모아보기는 한 장으로 공유한다', async ({ page }) => {
+  test('휴대폰에서는 고른 쿼터와 모아보기를 한 번에 공유한다', async ({ page }) => {
     await loadSavedFormation(page);
     await fillSecondQuarter(page);
     await mockShare(page);
@@ -381,7 +391,7 @@ test.describe('라인업 공유', () => {
     const shared = await page.evaluate(() => window.shared.map(({ title, names }) => ({ title, names })));
     expect(shared).toEqual([
       { title: 'FC테스트 포메이션', names: ['formation_Q1.png', 'formation_Q2.png'] },
-      { title: 'FC테스트 포메이션', names: ['formation_all.png'] },
+      { title: 'FC테스트 포메이션', names: ['formation_Q1.png', 'formation_Q2.png', 'formation_all.png'] },
     ]);
   });
 
