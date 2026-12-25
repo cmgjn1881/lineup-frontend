@@ -133,6 +133,28 @@ test.describe('선수 관리', () => {
     expect(calls).toContain('DELETE /api/teams/1/players/3');
   });
 
+  test('선수가 없으면 안내와 추가 버튼을 보여주고, 마지막 선수를 지우면 다시 나온다', async ({ page }) => {
+    await mockApi(page, { players: [] });
+    await page.reload();
+    await expect(page.getByText('선수를 등록해 주세요')).toBeVisible();
+    await expect(button(page, '전체 0')).toBeVisible();
+    await expect(button(page, '추가')).toBeHidden();
+
+    await button(page, '선수 추가').click();
+    await button(page, 'FW').click();
+    await nameInput(page).fill('손흥민');
+    await numberInput(page).fill('77');
+    await button(page, '등록').click();
+    await expect(button(page, '손흥민 수정')).toBeVisible();
+    await expect(page.getByText('선수를 등록해 주세요')).toBeHidden();
+    await expect(button(page, '추가')).toBeVisible();
+
+    await button(page, '손흥민 삭제').click();
+    await button(page, '삭제').click();
+    await expect(page.getByText('선수를 등록해 주세요')).toBeVisible();
+    await expect(button(page, '추가')).toBeHidden();
+  });
+
   test('포지션별로 묶어 보여주고 필터와 검색으로 좁힌다', async ({ page }) => {
     const names = () => page.getByRole('button', { name: / 수정$/ });
     await expect(page.getByRole('heading', { name: '골키퍼 1' })).toBeVisible();

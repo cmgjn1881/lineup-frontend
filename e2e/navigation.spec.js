@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { button, fillQuarter, icons, login, mockApi, openFormation, quarterTab } from './helpers';
+import { SAVED_FORMATION, button, fillQuarter, icons, login, mockApi, openFormation, quarterTab } from './helpers';
 
 // 저장된 전술의 경기 일시는 한국 시각 2026.12.20 (일) 08:00입니다.
 test.use({ timezoneId: 'Asia/Seoul' });
@@ -63,20 +63,168 @@ test.describe('팀 화면', () => {
     await expect(page).toHaveURL(/#\/teams\/1$/);
   });
 
+  test('카드에 상대 팀과 경기 날짜만, 있는 것만 보여준다', async ({ page }) => {
+    const { opponent, matchAt, ...plain } = SAVED_FORMATION;
+    const formations = [
+      { ...plain, name: '둘 다', opponent, matchAt },
+      { ...plain, name: '상대만', opponent },
+      { ...plain, name: '날짜만', matchAt },
+      { ...plain, name: '없음' },
+    ].map((formation, index) => ({ ...formation, formationId: 11 + index }));
+    await mockApi(page, { formations });
+    await page.reload();
+
+    const info = (name) => page.getByRole('link').filter({ hasText: name }).locator('p').last();
+    await expect(info('둘 다')).toHaveText('vs 강남 유나이티드 · 12.20');
+    await expect(info('상대만')).toHaveText('vs 강남 유나이티드');
+    await expect(info('날짜만')).toHaveText('12.20');
+    await expect(info('없음')).toHaveText('');
+  });
+
   test('선수 관리를 누르면 선수 화면으로 간다', async ({ page }) => {
     await page.getByRole('link', { name: '선수 관리' }).click();
     await expect(page).toHaveURL(/#\/teams\/1\/players$/);
     await expect(button(page, '전체 11')).toBeVisible();
   });
 
-  test('편집에서 라인업을 삭제한다', async ({ page }) => {
-    await button(page, '편집').click();
-    await button(page, '저장된 전술 삭제').click();
-    await expect(page.getByText('포메이션 "저장된 전술"을(를) 정말로 삭제하시겠습니까?')).toBeVisible();
-    expect(calls).not.toContain('DELETE /api/formation/7');
+  test('하단 메뉴가 없고, 홈으로 돌아가면 다시 나온다', async ({ page }) => {
+    await expect(page.getByRole('link', { name: '새 라인업' })).toBeVisible();
+    await expect(page.locator('footer')).toBeHidden();
+    await button(page, '뒤로 가기').click();
+    await expect(page.locator('footer')).toBeVisible();
+    await page.goto('/#/teams/1/players');
+    await expect(page.locator('footer')).toBeVisible();
+  });
+});
+
+test.describe('라인업 선택 삭제', () => {
+  const checkbox = (page, name) => page.getByRole('checkbox', { name: `${name} 선택` });
+  const deletes = () => calls.filter((call) => call.startsWith('DELETE')).sort();
+
+  test.beforeEach(async ({ page }) => {
+    const formations = ['첫째', '둘째', '셋째'].map((name, i) => ({ ...SAVED_FORMATION, formationId: 11 + i, name }));
+    calls = await mockApi(page, { formations });
+    await page.goto('/#/teams/1');
+    await button(page, '선택').click();
+  });
+
+  test('체크한 라인업만 확인을 거쳐 한 번에 삭제한다', async ({ page }) => {
+    await expect(button(page, '삭제할 라인업을 선택하세요')).toBeDisabled();
+    await expect(page.getByRole('link', { name: '새 라인업' })).toBeHidden();
+
+    // 체크박스뿐 아니라 카드 아무 곳이나 눌러도 체크되고, 포메이션은 열리지 않습니다.
+    await page.getByText('첫째', { exact: true }).click();
+    await page.getByText('둘째', { exact: true }).click();
+    await page.getByText('셋째', { exact: true }).click();
+    await page.getByText('둘째', { exact: true }).click();
+    await expect(checkbox(page, '첫째')).toBeChecked();
+    await expect(checkbox(page, '둘째')).not.toBeChecked();
+    await expect(page).toHaveURL(/#\/teams\/1$/);
+
+    await button(page, '2개 삭제').click();
+    await expect(page.getByText('선택한 라인업 2개를 정말로 삭제하시겠습니까?')).toBeVisible();
+    expect(deletes()).toEqual([]);
     await button(page, '삭제').click();
-    await expect(page.getByText('아직 라인업이 없어요.')).toBeVisible();
-    expect(calls).toContain('DELETE /api/formation/7');
+
+    await expect(page.getByText('라인업 2개를 삭제했습니다.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '라인업 1' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /둘째/ })).toBeVisible();
+    await expect(button(page, '선택')).toBeVisible();
+    expect(deletes()).toEqual(['DELETE /api/formation/11', 'DELETE /api/formation/13']);
+  });
+
+  test('취소하면 체크가 모두 풀리고 아무것도 지우지 않는다', async ({ page }) => {
+    await page.getByText('첫째', { exact: true }).click();
+    await button(page, '1개 삭제').click();
+    await page.getByRole('dialog').getByRole('button', { name: '취소' }).click();
+    await expect(checkbox(page, '첫째')).toBeChecked();
+
+    await button(page, '취소').click();
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await button(page, '선택').click();
+    await expect(checkbox(page, '첫째')).not.toBeChecked();
+    expect(deletes()).toEqual([]);
+  });
+
+  test('모두 선택하고 모두 해제한다', async ({ page }) => {
+    // 일부만 체크한 상태에서는 나머지까지 모두 선택합니다.
+    await page.getByText('첫째', { exact: true }).click();
+    await button(page, '모두 선택').click();
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(3);
+    await expect(button(page, '3개 삭제')).toBeEnabled();
+
+    await button(page, '모두 해제').click();
+    await expect(page.getByRole('checkbox', { checked: false })).toHaveCount(3);
+    await expect(button(page, '삭제할 라인업을 선택하세요')).toBeDisabled();
+
+    // 하나씩 모두 체크해도 '모두 해제'로 바뀌고, 하나를 풀면 되돌아옵니다.
+    for (const name of ['첫째', '둘째', '셋째']) await page.getByText(name, { exact: true }).click();
+    await expect(button(page, '모두 해제')).toBeVisible();
+    await page.getByText('둘째', { exact: true }).click();
+    await expect(button(page, '모두 선택')).toBeVisible();
+  });
+
+  test('일부만 실패하면 실패한 라인업이 체크된 채로 남는다', async ({ page }) => {
+    await page.route('**/api/formation/12', (route) => route.fulfill({ status: 500, json: {} }));
+    await page.getByText('첫째', { exact: true }).click();
+    await page.getByText('둘째', { exact: true }).click();
+    await button(page, '2개 삭제').click();
+    await button(page, '삭제').click();
+
+    await expect(page.getByText('라인업 1개를 삭제하지 못했습니다.')).toBeVisible();
+    await expect(page.getByRole('checkbox')).toHaveCount(2);
+    await expect(checkbox(page, '둘째')).toBeChecked();
+    await expect(button(page, '1개 삭제')).toBeEnabled();
+  });
+
+  test('모두 지우면 빈 안내와 새 라인업 버튼이 나온다', async ({ page }) => {
+    for (const name of ['첫째', '둘째', '셋째']) await page.getByText(name, { exact: true }).click();
+    await button(page, '3개 삭제').click();
+    await button(page, '삭제').click();
+    await expect(page.getByText('첫 라인업을 만들어 보세요')).toBeVisible();
+    await expect(page.getByRole('link', { name: '새 라인업' })).toBeVisible();
+    await expect(button(page, '선택')).toBeHidden();
+  });
+});
+
+test.describe('라인업 불러오기 실패', () => {
+  const failList = (page) =>
+    page.route('**/api/formation?*', (route) => route.fulfill({ status: 500, json: {} }));
+
+  test('안내와 다시 시도만 보여주고, 다시 시도하면 목록이 나온다', async ({ page }) => {
+    await failList(page);
+    await page.goto('/#/teams/1');
+    await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
+    await expect(page.getByRole('link', { name: '선수 관리' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '새 라인업' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: /라인업/ })).toBeHidden();
+    await expect(page.getByText('첫 라인업을 만들어 보세요')).toBeHidden();
+
+    // 다시 실패하면 안내가 또 나옵니다.
+    await button(page, '다시 시도').click();
+    await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
+
+    await page.unroute('**/api/formation?*');
+    await button(page, '다시 시도').click();
+    await expect(page.getByText('저장된 전술')).toBeVisible();
+    await expect(page.getByText('정보를 불러오지 못했어요')).toBeHidden();
+    await expect(page.getByText('선수 11명')).toBeVisible();
+    await expect(page.getByRole('link', { name: '새 라인업' })).toBeVisible();
+  });
+
+  test('삭제한 뒤 목록을 다시 불러오지 못해도 보던 목록은 남는다', async ({ page }) => {
+    await page.goto('/#/teams/1');
+    await button(page, '선택').click();
+    await page.getByText('저장된 전술').click();
+    await failList(page);
+    await button(page, '1개 삭제').click();
+    await button(page, '삭제').click();
+    await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
+    await expect(page.getByText('저장된 전술')).toBeVisible();
+
+    await page.unroute('**/api/formation?*');
+    await button(page, '다시 시도').click();
+    await expect(page.getByText('첫 라인업을 만들어 보세요')).toBeVisible();
   });
 });
 

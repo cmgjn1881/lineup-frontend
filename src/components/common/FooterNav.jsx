@@ -9,12 +9,8 @@ const FooterNav = () => {
   // 💡 location.pathname 또는 location.hash를 사용하여 현재 경로를 확인
   const currentPath = location.pathname; // 예: /teams, /profile
 
-  const isHiddenPath = location.pathname.includes('/formation');
-
-  // 비인증 상태이거나 숨김 경로일 때는 null 반환
-  if (!auth.isAuthenticated || isHiddenPath) {
-    return null; // 🔑 특정 경로일 때 렌더링하지 않음
-  }
+  // 하단 메뉴를 표시할 화면은 App.jsx에서 정합니다.
+  if (!auth.isAuthenticated) return null;
 
   // 모바일 앱 하단 탭 바 스타일
   return (

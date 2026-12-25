@@ -56,8 +56,9 @@ const AuthRedirect = () => {
 const AppContent = () => {
   const location = useLocation();
   const isFormationPage = location.pathname.includes('/formation');
-  //const isTeamDetailPage = /^\/teams\/\d+$/.test(location.pathname);
+  const isTeamDetailPage = /^\/teams\/[^/]+\/?$/.test(location.pathname);
   const isLoginPage = location.pathname === '/';
+  const hasFooter = !isLoginPage && !isFormationPage && !isTeamDetailPage;
   const mainRef = useRef(null);
 
   return (
@@ -72,13 +73,13 @@ const AppContent = () => {
         className={`w-full md:max-w-md md:mx-auto bg-black absolute inset-x-0 overflow-y-auto ${
           // 💡 [핵심 수정] 포메이션 페이지에서 '당겨서 새로고침' 방지
           isFormationPage ? 'overscroll-y-contain' : ''
-        } ${isLoginPage ? 'top-0 bottom-0' : isFormationPage ? 'top-14 bottom-0' : 'top-14 bottom-16'}`}
+        } ${isLoginPage ? 'top-0' : 'top-14'} ${hasFooter ? 'bottom-16' : 'bottom-0'}`}
         ref={mainRef}
       >
         <ScrollToTop targetRef={mainRef} />
         <Outlet />
       </main>
-      {!isLoginPage && <FooterNav />}
+      {hasFooter && <FooterNav />}
     </div>
   );
 };

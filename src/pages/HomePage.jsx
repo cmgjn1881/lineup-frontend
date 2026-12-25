@@ -144,7 +144,7 @@ const HomePage = () => {
                 state={{ team }}
                 className="grow min-w-0 py-3 flex items-center gap-3 transition duration-150 active:opacity-70"
               >
-                <TeamBadge name={team.name} />
+                <TeamBadge />
                 <div className="min-w-0">
                   <p className="text-body font-semibold text-ink truncate">{team.name}</p>
                   <p className="mt-0.5 text-label text-ink-3">
