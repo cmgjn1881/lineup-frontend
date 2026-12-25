@@ -42,7 +42,7 @@ const Header = () => {
             </button>
           )}
         </div>
-        <div className="max-w-[60vw] md:max-w-64 text-center text-title leading-tight font-semibold text-ink">{title}</div>
+        <div className="max-w-[calc(100vw-6.5rem)] md:max-w-[21.5rem] text-center text-title leading-tight font-semibold text-ink">{title}</div>
         <div className="flex justify-end">{actions}</div>
       </div>
     </header>

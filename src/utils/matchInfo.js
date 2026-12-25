@@ -1,11 +1,12 @@
-// 경기 정보(일시, 장소, 상대 팀). 서버는 UTC 시각을, 입력창(datetime-local)은 기기 시간대의 'YYYY-MM-DDTHH:mm'을 씁니다.
+// 경기 정보(일시, 장소, 상대 팀). 서버는 UTC 시각을, 화면은 기기 시간대의 'YYYY-MM-DDTHH:mm'을 씁니다.
 export const EMPTY_MATCH = { matchAt: '', matchPlace: '', opponent: '' };
 export const MATCH_TEXT_MAX_LENGTH = 100; // 서버의 저장 한도
 
 const pad = (number) => String(number).padStart(2, '0');
 
-const toLocalInput = (isoString) => {
-  const date = new Date(isoString);
+// 기기 시간대의 'YYYY-MM-DDTHH:mm'
+export const toLocalInput = (value) => {
+  const date = new Date(value);
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   return `${day}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
@@ -26,7 +27,7 @@ export const toMatchPayload = ({ matchAt, matchPlace, opponent }) => ({
   clearMatch: true,
 });
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 const formatYear = (date) => (date.getFullYear() === new Date().getFullYear() ? '' : `${date.getFullYear()}.`);
 
@@ -49,17 +50,25 @@ export const formatCardDate = (matchAt) => {
   return `${ENGLISH_WEEKDAYS[date.getDay()]} ${formatShortDate(matchAt)} · ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
-// '12월 20일 (일) 오전 8:00' 형태
-export const formatMatchDate = (matchAt) => {
+// '12월 20일 (일)' 형태
+export const formatMatchDay = (matchAt) => {
   const date = new Date(matchAt);
-  const hours = date.getHours();
-  const time = `${hours < 12 ? '오전' : '오후'} ${hours % 12 || 12}:${pad(date.getMinutes())}`;
-  return `${date.getMonth() + 1}월 ${date.getDate()}일 (${WEEKDAYS[date.getDay()]}) ${time}`;
+  return `${date.getMonth() + 1}월 ${date.getDate()}일 (${WEEKDAYS[date.getDay()]})`;
 };
 
-// 'vs 강남 유나이티드 · 12.20 (일) 08:00 · 탄천 풋살장' 형태. 없는 항목은 건너뜁니다.
-export const formatMatch = ({ matchAt, matchPlace, opponent }) =>
-  [opponent && `vs ${opponent}`, matchAt && formatMatchAt(matchAt), matchPlace].filter(Boolean).join(' · ');
+// '오전 8:00' 형태
+export const formatMatchTime = (matchAt) => {
+  const date = new Date(matchAt);
+  const hours = date.getHours();
+  return `${hours < 12 ? '오전' : '오후'} ${hours % 12 || 12}:${pad(date.getMinutes())}`;
+};
+
+// '12월 20일 (일) 오전 8:00' 형태
+export const formatMatchDate = (matchAt) => `${formatMatchDay(matchAt)} ${formatMatchTime(matchAt)}`;
+
+// '12.20 (일) 08:00 · 탄천 풋살장' 형태. 없는 항목은 건너뜁니다.
+export const formatMatch = ({ matchAt, matchPlace }) =>
+  [matchAt && formatMatchAt(matchAt), matchPlace].filter(Boolean).join(' · ');
 
 // 경기 중에도 라인업을 바로 열 수 있도록, 시작하고 3시간까지는 다가오는 경기로 봅니다.
 const MATCH_DURATION_MS = 3 * 60 * 60 * 1000;

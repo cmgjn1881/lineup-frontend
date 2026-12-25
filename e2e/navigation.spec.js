@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { button, icons, loadSavedFormation, login, mockApi, openFormation } from './helpers';
+import { button, fillQuarter, icons, login, mockApi, openFormation, quarterTab } from './helpers';
 
 // 저장된 전술의 경기 일시는 한국 시각 2026.12.20 (일) 08:00입니다.
 test.use({ timezoneId: 'Asia/Seoul' });
@@ -49,9 +49,11 @@ test.describe('팀 화면', () => {
 
   test('썸네일을 누르면 그 포메이션이 열리고, 새로고침해도 그대로다', async ({ page }) => {
     await expect(page.getByText('선수 11명')).toBeVisible();
-    await page.getByRole('link', { name: /저장된 전술/ }).click();
+    const card = page.getByRole('link', { name: /저장된 전술/ });
+    await expect(card.locator('svg text')).toHaveCount(11);
+    await card.click();
     await expect(page).toHaveURL(/#\/teams\/1\/formation\/7$/);
-    await expect(page.locator('header')).toContainText('저장된 전술');
+    await expect(page.locator('header')).toContainText('FC테스트 vs 강남 유나이티드저장된 전술');
     await expect(icons(page).nth(6)).toContainText('선수7');
 
     await page.reload();
@@ -88,18 +90,16 @@ test.describe('포메이션 주소', () => {
 
   test('새로 저장하면 새로고침해도 저장한 포메이션이 열린다', async ({ page }) => {
     await openFormation(page);
-    await loadSavedFormation(page);
-    await button(page, '포메이션 불러오기').click();
-    await button(page, '포메이션 삭제').click();
-    await button(page, '삭제').click();
-    await button(page, '닫기').click();
-    await expect(page).toHaveURL(/#\/teams\/1\/formation$/);
-
+    await fillQuarter(page);
     await button(page, '포메이션 저장하기').click();
     await page.getByPlaceholder('예: 공격형 4-3-3').fill('새 전술');
     await button(page, '저장').click();
     await expect(page).toHaveURL(/#\/teams\/1\/formation\/\d+$/);
     await expect(page.locator('header')).toContainText('새 전술');
+
+    await page.reload();
+    await expect(page.locator('header')).toContainText('새 전술');
+    await expect(quarterTab(page, 1)).toContainText('11명');
   });
 
   test('새 탭에서 바로 연 화면도 뒤로 가기로 팀 화면에 간다', async ({ page }) => {
