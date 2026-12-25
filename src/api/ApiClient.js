@@ -112,14 +112,7 @@ export class ApiClient {
   // API 엔드포인트 호출 메서드
   // 팀 관리 API
   createTeam = (name) => this.client.post('/teams', { name });
-  getTeams = (sort = 'latest') => {
-    const sortBy = sort === 'latest' ? 'createdAt' : 'name';
-    return this.client.get('/teams', {
-      params: {
-        sort: sortBy,
-      },
-    });
-  };
+  getTeams = () => this.client.get('/teams', { params: { sort: 'createdAt' } });
   // 💡 [추가] 계정 탈퇴 API
   // 💡 [수정] password가 falsy(null, '') 값일 경우 data 객체에서 제외합니다.
   // 이렇게 하면 소셜 로그인 사용자의 탈퇴 요청 시 불필요한 password 필드가 전송되지 않습니다.

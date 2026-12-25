@@ -22,14 +22,13 @@ const HomePage = () => {
   const [teams, setTeams] = useState(null); // 불러오기 전에는 null
   const [formationsByTeam, setFormationsByTeam] = useState({});
   const [error, setError] = useState('');
-  const [sortOrder, setSortOrder] = useState('latest');
   const [isEditing, setIsEditing] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [teamToDelete, setTeamToDelete] = useState(null);
 
   const fetchTeams = useCallback(async () => {
     try {
-      const res = await api.getTeams(sortOrder);
+      const res = await api.getTeams();
       setTeams(res.data);
       setError('');
     } catch {
@@ -38,7 +37,7 @@ const HomePage = () => {
       setError(errorMessage);
       toast.error(errorMessage);
     }
-  }, [api, sortOrder]);
+  }, [api]);
 
   useEffect(() => {
     fetchTeams();
@@ -121,17 +120,6 @@ const HomePage = () => {
         <section>
           <div className="mt-5 mb-1 min-h-9 flex items-center gap-1">
             <h2 className="grow text-title font-bold text-ink">내 팀</h2>
-            {teams?.length > 1 && (
-              <select
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value)}
-                className="h-9 px-1 bg-canvas text-[13px] font-medium text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-small"
-                aria-label="팀 목록 정렬"
-              >
-                <option value="latest">최신순</option>
-                <option value="name">이름순</option>
-              </select>
-            )}
             {teams?.length > 0 && (
               <button
                 type="button"
