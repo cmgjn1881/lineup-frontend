@@ -32,15 +32,46 @@ test.describe('홈', () => {
     await expect(icons(page).nth(6)).toContainText('선수7');
   });
 
-  test('경기 중에는 남아 있고, 끝나면 사라진다', async ({ page }) => {
+  test('경기 중에는 남아 있고, 끝나면 경기가 없다고 안내한다', async ({ page }) => {
     await setNow(page, '2026-12-20T10:00:00+09:00');
     await page.goto('/#/teams');
     await expect(page.getByText('D-DAY', { exact: true })).toBeVisible();
 
     await setNow(page, '2026-12-20T12:00:00+09:00');
     await page.reload();
-    await expect(page.getByText(/^라인업 1 · /)).toBeVisible();
-    await expect(page.getByText('다가오는 경기')).toBeHidden();
+    await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
+    await expect(page.getByText('D-DAY', { exact: true })).toBeHidden();
+  });
+
+  test('경기가 없으면 새 라인업과 가장 최근에 만든 라인업으로 갈 수 있다', async ({ page }) => {
+    const plain = { ...SAVED_FORMATION, matchAt: '' };
+    const formations = [
+      { ...plain, formationId: 11, name: '예전 것', createdAt: '2026-11-01T00:00:00' },
+      { ...plain, formationId: 12, teamId: 2, name: '최근 것', createdAt: '2026-12-01T00:00:00' },
+    ];
+    await mockApi(page, { formations });
+    await page.goto('/#/teams');
+    await page.getByRole('link', { name: /최근 만든 라인업/ }).click();
+    await expect(page).toHaveURL(/#\/teams\/2\/formation\/12$/);
+
+    await page.goto('/#/teams');
+    await page.getByRole('link', { name: '경기 일정 만들기' }).click();
+    await expect(page).toHaveURL(/#\/teams\/2\/formation$/);
+    await expect(icons(page)).toHaveCount(11);
+  });
+
+  test('라인업이 없으면 최근 라인업 줄이 없고, 불러오지 못하면 경기가 없다고 하지 않는다', async ({ page }) => {
+    await mockApi(page, { formations: [] });
+    await page.goto('/#/teams');
+    await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
+    await expect(page.getByText('최근 만든 라인업')).toBeHidden();
+
+    await page.route('**/api/formation?*', (route) => route.fulfill({ status: 500, json: {} }));
+    const failed = page.waitForResponse('**/api/formation?*');
+    await page.reload();
+    await failed;
+    await expect(page.getByRole('link', { name: /다른팀/ })).toBeVisible();
+    await expect(page.getByText('다가오는 경기가 없어요')).toBeHidden();
   });
 });
 

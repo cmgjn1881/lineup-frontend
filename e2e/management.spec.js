@@ -41,6 +41,22 @@ test.describe('팀 관리', () => {
     await expect(button(page, '팀 추가하기')).toBeVisible();
   });
 
+  test('팀이 없으면 안내만 보여주고, 첫 팀을 만들면 목록이 나온다', async ({ page }) => {
+    await mockApi(page, { teams: [], formations: [] });
+    await page.reload();
+    await expect(page.getByText('첫 팀을 만들어 보세요')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '내 팀' })).toBeHidden();
+    await expect(page.getByText('다가오는 경기')).toBeHidden();
+    await expect(button(page, '팀 추가하기')).toBeHidden();
+
+    await button(page, '새 팀 만들기').click();
+    await page.getByPlaceholder(/새 팀 이름/).fill('새로운팀');
+    await button(page, '팀 생성').click();
+    await expect(team(page, '새로운팀')).toBeVisible();
+    await expect(page.getByText('첫 팀을 만들어 보세요')).toBeHidden();
+    await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
+  });
+
   test('삭제를 취소하면 팀이 남는다', async ({ page }) => {
     await button(page, '편집').click();
     await button(page, '팀 다른팀 삭제').click();
