@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { button, fillQuarter, icons, login, mockApi, openFormation, quarterTab } from './helpers';
+import { SAVED_FORMATION, button, fillQuarter, icons, login, mockApi, openFormation, quarterTab } from './helpers';
 
 // 저장된 전술의 경기 일시는 한국 시각 2026.12.20 (일) 08:00입니다.
 test.use({ timezoneId: 'Asia/Seoul' });
@@ -63,6 +63,24 @@ test.describe('팀 화면', () => {
     await expect(page).toHaveURL(/#\/teams\/1$/);
   });
 
+  test('카드에 상대 팀과 경기 날짜만, 있는 것만 보여준다', async ({ page }) => {
+    const { opponent, matchAt, ...plain } = SAVED_FORMATION;
+    const formations = [
+      { ...plain, name: '둘 다', opponent, matchAt },
+      { ...plain, name: '상대만', opponent },
+      { ...plain, name: '날짜만', matchAt },
+      { ...plain, name: '없음' },
+    ].map((formation, index) => ({ ...formation, formationId: 11 + index }));
+    await mockApi(page, { formations });
+    await page.reload();
+
+    const info = (name) => page.getByRole('link').filter({ hasText: name }).locator('p').last();
+    await expect(info('둘 다')).toHaveText('vs 강남 유나이티드 · 12.20');
+    await expect(info('상대만')).toHaveText('vs 강남 유나이티드');
+    await expect(info('날짜만')).toHaveText('12.20');
+    await expect(info('없음')).toHaveText('');
+  });
+
   test('선수 관리를 누르면 선수 화면으로 간다', async ({ page }) => {
     await page.getByRole('link', { name: '선수 관리' }).click();
     await expect(page).toHaveURL(/#\/teams\/1\/players$/);
@@ -77,6 +95,15 @@ test.describe('팀 화면', () => {
     await button(page, '삭제').click();
     await expect(page.getByText('아직 라인업이 없어요.')).toBeVisible();
     expect(calls).toContain('DELETE /api/formation/7');
+  });
+
+  test('하단 메뉴가 없고, 홈으로 돌아가면 다시 나온다', async ({ page }) => {
+    await expect(page.getByRole('link', { name: '새 라인업' })).toBeVisible();
+    await expect(page.locator('footer')).toBeHidden();
+    await button(page, '뒤로 가기').click();
+    await expect(page.locator('footer')).toBeVisible();
+    await page.goto('/#/teams/1/players');
+    await expect(page.locator('footer')).toBeVisible();
   });
 });
 

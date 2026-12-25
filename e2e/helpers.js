@@ -64,12 +64,12 @@ const applyMatch = (formation, { matchAt, matchPlace, opponent, clearMatch }) =>
 
 // 모든 API 요청을 가짜 응답으로 대체하고, 요청 기록('GET /api/teams' 형태)을 반환합니다.
 // 응답 형식은 백엔드(lineup-maker-api)의 Controller와 Response DTO에 맞춥니다. 백엔드가 바뀌면 함께 수정하세요.
-export const mockApi = async (page, { teamsFail = false, teams: initialTeams = TEAMS } = {}) => {
+export const mockApi = async (page, { teamsFail = false, teams: initialTeams = TEAMS, formations: initialFormations = [SAVED_FORMATION] } = {}) => {
   const calls = [];
   let nextId = 100;
   let teams = [...initialTeams];
   let players = [...PLAYERS];
-  let formations = [SAVED_FORMATION];
+  let formations = [...initialFormations];
 
   const handlers = [
     ['GET', /^\/api\/teams$/, () => (teamsFail ? { status: 500, json: {} } : { json: teams })],

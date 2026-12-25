@@ -13,7 +13,7 @@ import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
 import { formatShortDate, isUpcoming } from '../utils/matchInfo';
 
 const FormationCard = ({ formation, team, onDelete }) => {
-  const { formationId, name, thumbnail, filledQuarters = 0, matchAt, createdAt } = formation;
+  const { formationId, name, thumbnail, filledQuarters = 0, matchAt, opponent } = formation;
   const isInProgress = filledQuarters < 4 && isUpcoming(matchAt);
 
   return (
@@ -25,8 +25,15 @@ const FormationCard = ({ formation, team, onDelete }) => {
       >
         <FormationThumbnail points={thumbnail} className="w-full rounded-control" />
         <p className="mt-2 text-sm font-semibold text-ink truncate">{name}</p>
-        <p className="mt-0.5 text-label text-ink-3">
-          {filledQuarters}쿼터 · {matchAt ? `${formatShortDate(matchAt)} 경기` : formatShortDate(createdAt)}
+        {/* 상대 팀 이름이 길면 이름만 줄이고 경기 날짜는 항상 보여줍니다. */}
+        <p className="mt-0.5 min-h-4.5 flex text-label text-ink-3">
+          {opponent && <span className="truncate">vs {opponent}</span>}
+          {matchAt && (
+            <span className="shrink-0 whitespace-pre">
+              {opponent && ' · '}
+              {formatShortDate(matchAt)}
+            </span>
+          )}
         </p>
       </Link>
       {isInProgress && (
@@ -157,8 +164,8 @@ const TeamDetailPage = ({ team, teamId }) => {
         )
       )}
 
-      {/* 하단 메뉴 위에 떠 있는 버튼. 넓은 화면에서도 본문 너비 안에 둡니다. */}
-      <div className="fixed inset-x-0 bottom-20 z-10 md:max-w-md md:mx-auto px-4 flex justify-end pointer-events-none">
+      {/* 화면 아래에 떠 있는 버튼. 넓은 화면에서도 본문 너비 안에 둡니다. */}
+      <div className="fixed inset-x-0 bottom-5 z-10 md:max-w-md md:mx-auto px-4.5 flex justify-end pointer-events-none">
         <Link
           to={`/teams/${teamId}/formation`}
           state={{ team }}
