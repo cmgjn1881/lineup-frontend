@@ -1,6 +1,6 @@
 // src/App.jsx
 
-import React, { lazy, Suspense, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import { createHashRouter, RouterProvider, Outlet, Navigate, useLocation } from 'react-router-dom';
@@ -10,6 +10,7 @@ import HomePage from './pages/HomePage';
 import TeamDetailPage from './pages/TeamDetailPage';
 import PlayerListPage from './pages/PlayerListPage';
 import ProfilePage from './pages/ProfilePage';
+import GuestHome from './components/GuestHome';
 import TeamRoute from './components/TeamRoute';
 import ScrollToTop from './components/ScrollToTop';
 import KakaoCallback from './pages/KakaoCallback';
@@ -28,7 +29,6 @@ const ProtectedRoute = ({ children }) => {
 
   useEffect(() => {
     if (!auth.isAuthenticated) return;
-    loadFonts();
     preloadFormationPage();
   }, [auth.isAuthenticated]);
 
@@ -36,6 +36,15 @@ const ProtectedRoute = ({ children }) => {
     return <Navigate to="/" replace />;
   }
   return children;
+};
+
+// 로그인하지 않아도 둘러볼 수 있는 화면. 보던 중에 로그아웃되거나 세션이 만료되면 첫 화면으로 보냅니다.
+const GuestRoute = ({ guest, children }) => {
+  const { isAuthenticated } = useAuth();
+  const [wasAuthenticated] = useState(isAuthenticated);
+
+  if (isAuthenticated) return <ProtectedRoute>{children}</ProtectedRoute>;
+  return wasAuthenticated ? <Navigate to="/" replace /> : guest;
 };
 
 const TeamDetailWrapper = () => <TeamRoute>{(team, teamId) => <TeamDetailPage team={team} teamId={teamId} />}</TeamRoute>;
@@ -58,13 +67,16 @@ const AppContent = () => {
   const isFormationPage = location.pathname.includes('/formation');
   const isTeamDetailPage = /^\/teams\/[^/]+\/?$/.test(location.pathname);
   const isLoginPage = location.pathname === '/';
-  const hasFooter = !isLoginPage && !isFormationPage && !isTeamDetailPage;
+  const isKakaoCallback = location.pathname.startsWith('/kakao');
+  const hasFooter = !isLoginPage && !isKakaoCallback && !isFormationPage && !isTeamDetailPage;
   const mainRef = useRef(null);
+
+  useEffect(loadFonts, []);
 
   return (
     // 💡 [핵심 수정] AppContent의 구조를 변경하여 fixed 헤더/푸터와 main 콘텐츠를 분리합니다.
     // Flexbox 레이아웃 대신, fixed 헤더/푸터와 padding으로 공간을 확보하는 표준 방식으로 변경합니다.
-    // 첫 화면은 이전 디자인을 유지하므로 새 글꼴을 적용하지 않습니다.
+    // 첫 화면의 설치 안내는 이전 디자인을 유지하므로, 새 글꼴은 LoginPage 안에서 따로 적용합니다.
     <div className={isLoginPage ? '' : 'font-app tracking-[-0.01em] text-ink'}>
       {!isLoginPage && <Header />}
       {/* 💡 [최종 수정] main 태그를 absolute 포지셔닝으로 변경하여 헤더/푸터 사이의 공간을 정확히 차지하도록 합니다. */}
@@ -102,9 +114,9 @@ const router = createHashRouter([
       {
         path: 'teams',
         element: (
-          <ProtectedRoute>
+          <GuestRoute guest={<GuestHome />}>
             <HomePage />
-          </ProtectedRoute>
+          </GuestRoute>
         ),
       },
       {
@@ -135,14 +147,14 @@ const router = createHashRouter([
       {
         path: 'profile',
         element: (
-          <ProtectedRoute>
+          <GuestRoute guest={<ProfilePage />}>
             <ProfilePage />
-          </ProtectedRoute>
+          </GuestRoute>
         ),
       },
       {
         path: '*',
-        element: <Navigate to="/teams" replace />,
+        element: <Navigate to="/" replace />,
       },
     ],
   },

@@ -79,7 +79,7 @@ test('빌드 파일은 캐시에서 불러온다', async ({ page }) => {
   await openWithServiceWorker(page);
   site.requests = [];
   await page.reload();
-  await expect(page.getByRole('button', { name: '카카오로 로그인' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '카카오로 시작하기' })).toBeVisible();
   expect(site.requests.filter((name) => /^\/assets\/.*\.js$/.test(name))).toEqual([]);
 });
 
@@ -87,7 +87,7 @@ test('오프라인에서도 앱이 열린다', async ({ page }) => {
   await openWithServiceWorker(page);
   site.offline = true;
   await page.reload();
-  await expect(page.getByRole('button', { name: '카카오로 로그인' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '카카오로 시작하기' })).toBeVisible();
 });
 
 test('카카오 인가 코드가 든 URL은 캐시에 남기지 않는다', async ({ page }) => {

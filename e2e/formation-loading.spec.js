@@ -8,7 +8,7 @@ test('로그인 화면에서는 포메이션 파일을 받지 않는다', async 
   const files = [];
   page.on('request', (request) => files.push(request.url()));
   await page.goto('/');
-  await expect(page.getByAltText('Lineup Maker Logo')).toBeVisible();
+  await expect(page.getByRole('link', { name: '로그인 없이 둘러보기' })).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(files.filter((url) => FORMATION_FILE.test(url))).toEqual([]);
 });

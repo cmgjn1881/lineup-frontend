@@ -1,17 +1,13 @@
-import { useAuth } from '../../context/useAuth'; // 💡 [수정] 경로 수정
 import { useLocation, Link } from 'react-router-dom';
 import { House, User } from 'lucide-react'; // 💡 [수정] lucide-react에서 User 아이콘을 가져옵니다.
 
 const FooterNav = () => {
-  const auth = useAuth();
   const location = useLocation();
 
   // 💡 location.pathname 또는 location.hash를 사용하여 현재 경로를 확인
   const currentPath = location.pathname; // 예: /teams, /profile
 
   // 하단 메뉴를 표시할 화면은 App.jsx에서 정합니다.
-  if (!auth.isAuthenticated) return null;
-
   // 모바일 앱 하단 탭 바 스타일
   return (
     // 💡 [핵심 수정] 다시 fixed 포지셔닝을 사용하여 뷰포트 하단에 고정합니다.
