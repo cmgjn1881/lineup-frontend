@@ -7,10 +7,13 @@ import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import Skeleton from '../components/common/Skeleton';
+import Button from '../components/common/Button';
+import EmptyState from '../components/EmptyState';
+import NoMatchCard from '../components/NoMatchCard';
 import TeamBadge from '../components/TeamBadge';
 import TeamNameModal from '../components/TeamNameModal';
 import UpcomingMatchCard from '../components/UpcomingMatchCard';
-import { findUpcomingMatch } from '../utils/matchInfo';
+import { findLatestFormation, findUpcomingMatch } from '../utils/matchInfo';
 
 const MAX_TEAMS = 2; // 서버의 사용자당 팀 개수 제한과 같아야 합니다.
 
@@ -19,14 +22,13 @@ const HomePage = () => {
   const [teams, setTeams] = useState(null); // 불러오기 전에는 null
   const [formationsByTeam, setFormationsByTeam] = useState({});
   const [error, setError] = useState('');
-  const [sortOrder, setSortOrder] = useState('latest');
   const [isEditing, setIsEditing] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [teamToDelete, setTeamToDelete] = useState(null);
 
   const fetchTeams = useCallback(async () => {
     try {
-      const res = await api.getTeams(sortOrder);
+      const res = await api.getTeams();
       setTeams(res.data);
       setError('');
     } catch {
@@ -35,7 +37,7 @@ const HomePage = () => {
       setError(errorMessage);
       toast.error(errorMessage);
     }
-  }, [api, sortOrder]);
+  }, [api]);
 
   useEffect(() => {
     fetchTeams();
@@ -65,6 +67,7 @@ const HomePage = () => {
       await api.createTeam(name);
       toast.success(`'${name}' 팀이 생성되었습니다.`);
       setIsAddOpen(false);
+      setIsEditing(false);
       fetchTeams();
       return '';
     } catch (err) {
@@ -86,103 +89,108 @@ const HomePage = () => {
   };
 
   const canAddTeam = teams !== null && teams.length < MAX_TEAMS;
+  const hasNoTeam = teams?.length === 0 && !error;
   const upcoming = findUpcomingMatch(teams ?? [], formationsByTeam);
+  const latest = findLatestFormation(teams ?? [], formationsByTeam);
+  // 모든 팀의 라인업을 불러온 뒤에만 경기가 없다고 안내합니다.
+  const hasNoMatch = !upcoming && teams?.length > 0 && teams.every(({ teamId }) => formationsByTeam[teamId]);
 
   return (
     <div className="px-4.5 pb-6">
-      {upcoming && (
+      {(upcoming || hasNoMatch) && (
         <section>
           <h2 className="mt-3 mb-3 text-title font-bold text-ink">다가오는 경기</h2>
-          <UpcomingMatchCard formation={upcoming.formation} team={upcoming.team} />
+          {upcoming ? (
+            <UpcomingMatchCard formation={upcoming.formation} team={upcoming.team} />
+          ) : (
+            <NoMatchCard team={latest?.team ?? teams[0]} latest={latest} />
+          )}
         </section>
       )}
 
-      <section>
-        <div className="mt-5 mb-1 min-h-9 flex items-center gap-1">
-          <h2 className="grow text-title font-bold text-ink">내 팀</h2>
-          {teams?.length > 1 && (
-            <select
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value)}
-              className="h-9 px-1 bg-canvas text-[13px] font-medium text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-small"
-              aria-label="팀 목록 정렬"
-            >
-              <option value="latest">최신순</option>
-              <option value="name">이름순</option>
-            </select>
+      {hasNoTeam ? (
+        <div className="-mx-4.5 pt-21 low:pt-4">
+          <EmptyState title="첫 팀을 만들어 보세요" description={'팀을 만들고 선수를 등록하면\n쿼터별 라인업을 짤 수 있어요'}>
+            <Button variant="neutral" onClick={() => setIsAddOpen(true)} className="mt-6 h-12 w-full">
+              새 팀 만들기
+            </Button>
+          </EmptyState>
+        </div>
+      ) : (
+        <section>
+          <div className="mt-5 mb-1 min-h-9 flex items-center gap-1">
+            <h2 className="grow text-title font-bold text-ink">내 팀</h2>
+            {teams?.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setIsEditing((prev) => !prev)}
+                className="h-9 pl-2 text-[13px] font-medium text-ink-3 hover:text-ink"
+              >
+                {isEditing ? '완료' : '편집'}
+              </button>
+            )}
+          </div>
+
+          {error && <p className="py-2 text-sm text-danger">{error}</p>}
+
+          {teams === null ? (
+            [1, 2].map((key) => (
+              <div key={key} className="py-3 flex items-center gap-3">
+                <Skeleton className="w-11 h-11 rounded-control" />
+                <div className="space-y-2">
+                  <Skeleton className="w-28 h-3 rounded-tag" />
+                  <Skeleton className="w-20 h-2.5 rounded-tag" />
+                </div>
+              </div>
+            ))
+          ) : (
+            teams.map((team) => (
+              <div key={team.teamId} className="flex items-center">
+                <Link
+                  to={`/teams/${team.teamId}`}
+                  state={{ team }}
+                  className="grow min-w-0 py-3 flex items-center gap-3 transition duration-150 active:opacity-70"
+                >
+                  <TeamBadge />
+                  <div className="min-w-0">
+                    <p className="text-body font-semibold text-ink truncate">{team.name}</p>
+                    <p className="mt-0.5 text-label text-ink-3">
+                      {formationsByTeam[team.teamId] && `라인업 ${formationsByTeam[team.teamId].length} · `}
+                      {team.createdAt.substring(0, 10).replaceAll('-', '.')} 생성
+                    </p>
+                  </div>
+                </Link>
+                {isEditing && (
+                  <button
+                    type="button"
+                    onClick={() => setTeamToDelete(team)}
+                    className="w-11 h-11 -mr-3 grid place-items-center text-danger shrink-0"
+                    aria-label={`팀 ${team.name} 삭제`}
+                  >
+                    <CircleX className="w-5 h-5" />
+                  </button>
+                )}
+              </div>
+            ))
           )}
-          {teams?.length > 0 && (
+
+          {canAddTeam && (
             <button
               type="button"
-              onClick={() => setIsEditing((prev) => !prev)}
-              className="h-9 pl-2 text-[13px] font-medium text-ink-3 hover:text-ink"
+              onClick={() => setIsAddOpen(true)}
+              className="w-full py-3 flex items-center gap-3 text-body font-semibold text-ink-2 hover:text-ink transition duration-150 active:opacity-70"
             >
-              {isEditing ? '완료' : '편집'}
+              <span className="w-11 h-11 grid place-items-center rounded-control border border-dashed border-surface-3">
+                <Plus className="w-5 h-5" />
+              </span>
+              팀 추가하기
             </button>
           )}
-        </div>
-
-        {error && <p className="py-2 text-sm text-danger">{error}</p>}
-
-        {teams === null ? (
-          [1, 2].map((key) => (
-            <div key={key} className="py-3 flex items-center gap-3">
-              <Skeleton className="w-11 h-11 rounded-control" />
-              <div className="space-y-2">
-                <Skeleton className="w-28 h-3 rounded-tag" />
-                <Skeleton className="w-20 h-2.5 rounded-tag" />
-              </div>
-            </div>
-          ))
-        ) : teams.length === 0 && !error ? (
-          <p className="py-4 text-sm text-ink-2">아직 팀이 없어요. 팀을 추가하고 라인업을 짜 보세요.</p>
-        ) : (
-          teams.map((team) => (
-            <div key={team.teamId} className="flex items-center">
-              <Link
-                to={`/teams/${team.teamId}`}
-                state={{ team }}
-                className="grow min-w-0 py-3 flex items-center gap-3 transition duration-150 active:opacity-70"
-              >
-                <TeamBadge />
-                <div className="min-w-0">
-                  <p className="text-body font-semibold text-ink truncate">{team.name}</p>
-                  <p className="mt-0.5 text-label text-ink-3">
-                    {formationsByTeam[team.teamId] && `라인업 ${formationsByTeam[team.teamId].length} · `}
-                    {team.createdAt.substring(0, 10).replaceAll('-', '.')} 생성
-                  </p>
-                </div>
-              </Link>
-              {isEditing && (
-                <button
-                  type="button"
-                  onClick={() => setTeamToDelete(team)}
-                  className="w-11 h-11 -mr-3 grid place-items-center text-danger shrink-0"
-                  aria-label={`팀 ${team.name} 삭제`}
-                >
-                  <CircleX className="w-5 h-5" />
-                </button>
-              )}
-            </div>
-          ))
-        )}
-
-        {canAddTeam && (
-          <button
-            type="button"
-            onClick={() => setIsAddOpen(true)}
-            className="w-full py-3 flex items-center gap-3 text-body font-semibold text-ink-2 hover:text-ink transition duration-150 active:opacity-70"
-          >
-            <span className="w-11 h-11 grid place-items-center rounded-control border border-dashed border-surface-3">
-              <Plus className="w-5 h-5" />
-            </span>
-            팀 추가하기
-          </button>
-        )}
-        {teams?.length >= MAX_TEAMS && (
-          <p className="py-3 text-label text-ink-3">팀은 최대 {MAX_TEAMS}개까지 만들 수 있어요.</p>
-        )}
-      </section>
+          {teams?.length >= MAX_TEAMS && (
+            <p className="py-3 text-label text-ink-3">팀은 최대 {MAX_TEAMS}개까지 만들 수 있어요.</p>
+          )}
+        </section>
+      )}
 
       {isAddOpen && <TeamNameModal onClose={() => setIsAddOpen(false)} onSubmit={handleCreateTeam} />}
       <ConfirmDialog

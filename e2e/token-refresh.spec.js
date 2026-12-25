@@ -38,6 +38,6 @@ test('토큰이 만료되면 한 번만 재발급하고 하던 요청을 이어�
 test('재발급에 실패하면 로그인 화면으로 보낸다', async ({ page }) => {
   await expireToken(page, { refreshFails: true });
   await page.goto('/#/teams');
-  await expect(page.getByAltText('Lineup Maker Logo')).toBeVisible();
+  await expect(page.getByRole('link', { name: '로그인 없이 둘러보기' })).toBeVisible();
   await expect(page.getByText('세션이 만료되어 자동으로 로그아웃되었습니다.')).toBeVisible();
 });

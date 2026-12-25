@@ -82,9 +82,17 @@ export const getDDay = (matchAt) => {
   return days <= 0 ? 'D-DAY' : `D-${days}`;
 };
 
+const withTeam = (teams, formationsByTeam) =>
+  teams.flatMap((team) => (formationsByTeam[team.teamId] ?? []).map((formation) => ({ team, formation })));
+
+// 모든 팀의 포메이션 중 가장 최근에 만든 것을 찾습니다.
+export const findLatestFormation = (teams, formationsByTeam) =>
+  withTeam(teams, formationsByTeam).sort(
+    (a, b) => new Date(b.formation.createdAt) - new Date(a.formation.createdAt)
+  )[0];
+
 // 모든 팀의 포메이션 중 가장 가까운 경기를 찾습니다.
 export const findUpcomingMatch = (teams, formationsByTeam) =>
-  teams
-    .flatMap((team) => (formationsByTeam[team.teamId] ?? []).map((formation) => ({ team, formation })))
+  withTeam(teams, formationsByTeam)
     .filter(({ formation }) => isUpcoming(formation.matchAt))
     .sort((a, b) => new Date(a.formation.matchAt) - new Date(b.formation.matchAt))[0];

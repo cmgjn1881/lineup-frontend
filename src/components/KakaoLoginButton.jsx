@@ -1,7 +1,6 @@
 // src/pages/KakaoLoginButton.jsx
-import kakaoLogo from '../assets/kakaoLogo.svg';
-
 import React from 'react';
+import KakaoIcon from './KakaoIcon';
 
 const KakaoLoginButton = () => {
   const handleKakaoLogin = () => {
@@ -15,10 +14,10 @@ const KakaoLoginButton = () => {
   return (
     <button
       onClick={handleKakaoLogin}
-      className="w-50 py-2 px-4 bg-[#FBD300] text-[#3C1E1E] font-semibold rounded-lg shadow-md hover:bg-yellow-400 transition duration-200 flex items-center justify-center"
+      className="w-full h-12.5 rounded-control bg-kakao text-[#191600] text-body font-bold flex items-center justify-center gap-1.5 transition duration-150 active:scale-98"
     >
-      <img src={kakaoLogo} alt="Kakao Logo" className="w-5 h-5 mr-2" />
-      카카오로 로그인
+      <KakaoIcon size={18} />
+      카카오로 시작하기
     </button>
   );
 };

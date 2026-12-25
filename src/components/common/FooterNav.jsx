@@ -1,41 +1,55 @@
-import { useAuth } from '../../context/useAuth'; // 💡 [수정] 경로 수정
+import React from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { House, User } from 'lucide-react'; // 💡 [수정] lucide-react에서 User 아이콘을 가져옵니다.
+import Mascot from '../Mascot';
 
+const HomeIcon = ({ isActive }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill={isActive ? 'currentColor' : 'none'}
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinejoin="round"
+    strokeLinecap="round"
+    className="w-5.25 h-5.25"
+    aria-hidden="true"
+  >
+    <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
+  </svg>
+);
+
+const TABS = [
+  { to: '/teams', label: '홈', renderIcon: (isActive) => <HomeIcon isActive={isActive} /> },
+  {
+    to: '/profile',
+    label: '내 정보',
+    renderIcon: (isActive) => <Mascot className={`w-5 ${isActive ? '' : 'opacity-40'}`} />,
+  },
+];
+
+// 하단 메뉴. 표시할 화면은 App.jsx에서 정합니다.
 const FooterNav = () => {
-  const auth = useAuth();
-  const location = useLocation();
+  const { pathname } = useLocation();
 
-  // 💡 location.pathname 또는 location.hash를 사용하여 현재 경로를 확인
-  const currentPath = location.pathname; // 예: /teams, /profile
-
-  // 하단 메뉴를 표시할 화면은 App.jsx에서 정합니다.
-  if (!auth.isAuthenticated) return null;
-
-  // 모바일 앱 하단 탭 바 스타일
   return (
-    // 💡 [핵심 수정] 다시 fixed 포지셔닝을 사용하여 뷰포트 하단에 고정합니다.
     <footer className="fixed bottom-0 left-0 w-full bg-canvas border-t border-line z-20 md:max-w-md md:left-1/2 md:-translate-x-1/2">
-      <div className="max-w-sm mx-auto flex justify-around items-center h-16">
-        {/* 1. 홈 (HomePage) 버튼 */}
-        <Link // 🔑 a 태그 대신 Link 사용
-          to="/teams" // 🔑 HashRouter이므로 '#/' 제거
-          className={`flex flex-col items-center justify-center p-2 text-caption font-semibold transition duration-150 
-            ${currentPath.startsWith('/teams') ? 'text-ink' : 'text-ink-3 hover:text-ink-2'}`}
-        >
-          <House className="w-6 h-6 mb-1" />홈
-        </Link>
-
-        {/* 2. 내 정보 (ProfilePage) 버튼 */}
-        <Link // 🔑 a 태그 대신 Link 사용
-          to="/profile" // 🔑 HashRouter이므로 '#/' 제거
-          className={`flex flex-col items-center justify-center p-2 text-caption font-semibold transition duration-150 
-            ${currentPath.startsWith('/profile') ? 'text-ink' : 'text-ink-3 hover:text-ink-2'}`}
-        >
-          {/* 💡 [수정] 커스텀 아이콘 대신 lucide-react의 User 아이콘을 사용합니다. */}
-          <User className="w-6 h-6 mb-1" />내 정보
-        </Link>
-      </div>
+      <nav className="h-16 px-4.5 flex items-center gap-2">
+        {TABS.map(({ to, label, renderIcon }) => {
+          const isActive = pathname.startsWith(to);
+          return (
+            <Link
+              key={to}
+              to={to}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex-1 h-11 rounded-full flex items-center justify-center gap-1.75 text-sm font-semibold transition-colors duration-150 ${
+                isActive ? 'bg-surface-2 text-ink' : 'text-ink-3 hover:text-ink-2'
+              }`}
+            >
+              {renderIcon(isActive)}
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
     </footer>
   );
 };

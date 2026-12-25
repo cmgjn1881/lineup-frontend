@@ -18,6 +18,11 @@ test.describe('홈', () => {
   test('하단 메뉴는 홈과 내 정보뿐이다', async ({ page }) => {
     await page.goto('/#/teams');
     await expect(page.locator('footer').getByRole('link')).toHaveText(['홈', '내 정보']);
+    const tab = (name) => page.locator('footer').getByRole('link', { name });
+    await expect(tab('홈')).toHaveAttribute('aria-current', 'page');
+    await tab('내 정보').click();
+    await expect(tab('내 정보')).toHaveAttribute('aria-current', 'page');
+    await expect(tab('홈')).not.toHaveAttribute('aria-current');
   });
 
   test('다가오는 경기를 보여주고, 누르면 그 포메이션을 연다', async ({ page }) => {
@@ -32,15 +37,46 @@ test.describe('홈', () => {
     await expect(icons(page).nth(6)).toContainText('선수7');
   });
 
-  test('경기 중에는 남아 있고, 끝나면 사라진다', async ({ page }) => {
+  test('경기 중에는 남아 있고, 끝나면 경기가 없다고 안내한다', async ({ page }) => {
     await setNow(page, '2026-12-20T10:00:00+09:00');
     await page.goto('/#/teams');
     await expect(page.getByText('D-DAY', { exact: true })).toBeVisible();
 
     await setNow(page, '2026-12-20T12:00:00+09:00');
     await page.reload();
-    await expect(page.getByText(/^라인업 1 · /)).toBeVisible();
-    await expect(page.getByText('다가오는 경기')).toBeHidden();
+    await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
+    await expect(page.getByText('D-DAY', { exact: true })).toBeHidden();
+  });
+
+  test('경기가 없으면 새 라인업과 가장 최근에 만든 라인업으로 갈 수 있다', async ({ page }) => {
+    const plain = { ...SAVED_FORMATION, matchAt: '' };
+    const formations = [
+      { ...plain, formationId: 11, name: '예전 것', createdAt: '2026-11-01T00:00:00' },
+      { ...plain, formationId: 12, teamId: 2, name: '최근 것', createdAt: '2026-12-01T00:00:00' },
+    ];
+    await mockApi(page, { formations });
+    await page.goto('/#/teams');
+    await page.getByRole('link', { name: /최근 만든 라인업/ }).click();
+    await expect(page).toHaveURL(/#\/teams\/2\/formation\/12$/);
+
+    await page.goto('/#/teams');
+    await page.getByRole('link', { name: '경기 일정 만들기' }).click();
+    await expect(page).toHaveURL(/#\/teams\/2\/formation$/);
+    await expect(icons(page)).toHaveCount(11);
+  });
+
+  test('라인업이 없으면 최근 라인업 줄이 없고, 불러오지 못하면 경기가 없다고 하지 않는다', async ({ page }) => {
+    await mockApi(page, { formations: [] });
+    await page.goto('/#/teams');
+    await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
+    await expect(page.getByText('최근 만든 라인업')).toBeHidden();
+
+    await page.route('**/api/formation?*', (route) => route.fulfill({ status: 500, json: {} }));
+    const failed = page.waitForResponse('**/api/formation?*');
+    await page.reload();
+    await failed;
+    await expect(page.getByRole('link', { name: /다른팀/ })).toBeVisible();
+    await expect(page.getByText('다가오는 경기가 없어요')).toBeHidden();
   });
 });
 
@@ -87,13 +123,14 @@ test.describe('팀 화면', () => {
     await expect(button(page, '전체 11')).toBeVisible();
   });
 
-  test('하단 메뉴가 없고, 홈으로 돌아가면 다시 나온다', async ({ page }) => {
+  test('팀과 선수 화면에는 하단 메뉴가 없고, 홈으로 돌아가면 다시 나온다', async ({ page }) => {
     await expect(page.getByRole('link', { name: '새 라인업' })).toBeVisible();
     await expect(page.locator('footer')).toBeHidden();
     await button(page, '뒤로 가기').click();
     await expect(page.locator('footer')).toBeVisible();
     await page.goto('/#/teams/1/players');
-    await expect(page.locator('footer')).toBeVisible();
+    await expect(button(page, '전체 11')).toBeVisible();
+    await expect(page.locator('footer')).toBeHidden();
   });
 });
 

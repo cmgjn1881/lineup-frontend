@@ -51,7 +51,7 @@ test('로그아웃을 확인하면 로그인 화면으로 간다', async ({ page
   await button(page, '로그아웃').click();
   await page.getByRole('dialog').getByRole('button', { name: '로그아웃' }).click();
 
-  await expect(page.getByAltText('Lineup Maker Logo')).toBeVisible();
+  await expect(page.getByRole('link', { name: '로그인 없이 둘러보기' })).toBeVisible();
   expect(requests.map(({ call }) => call)).toEqual(['POST /api/auth/logout']);
   expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBeNull();
 });

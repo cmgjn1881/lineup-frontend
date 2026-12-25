@@ -42,12 +42,12 @@ for (const { name, userAgent, touchPoints, text, returnsAfter7Days } of SHOWN) {
       await expect(guide(page)).toBeHidden();
 
       await page.reload();
-      await expect(page.getByRole('button', { name: '카카오로 로그인' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '카카오로 시작하기' })).toBeVisible();
       await expect(guide(page)).toBeHidden();
 
       await page.clock.setFixedTime(new Date(Date.now() + 8 * DAY));
       await page.reload();
-      await expect(page.getByRole('button', { name: '카카오로 로그인', includeHidden: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: '카카오로 시작하기', includeHidden: true })).toBeVisible();
       await expect(guide(page)).toBeVisible({ visible: returnsAfter7Days });
     });
   });
@@ -70,7 +70,7 @@ for (const { name, userAgent, touchPoints, standalone } of HIDDEN) {
         await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
       }
       await page.goto('/');
-      await expect(page.getByRole('button', { name: '카카오로 로그인' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '카카오로 시작하기' })).toBeVisible();
       await expect(guide(page)).toBeHidden();
     });
   });
