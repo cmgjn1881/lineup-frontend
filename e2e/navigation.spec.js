@@ -181,9 +181,50 @@ test.describe('라인업 선택 삭제', () => {
     for (const name of ['첫째', '둘째', '셋째']) await page.getByText(name, { exact: true }).click();
     await button(page, '3개 삭제').click();
     await button(page, '삭제').click();
-    await expect(page.getByText('아직 라인업이 없어요.')).toBeVisible();
+    await expect(page.getByText('첫 라인업을 만들어 보세요')).toBeVisible();
     await expect(page.getByRole('link', { name: '새 라인업' })).toBeVisible();
     await expect(button(page, '선택')).toBeHidden();
+  });
+});
+
+test.describe('라인업 불러오기 실패', () => {
+  const failList = (page) =>
+    page.route('**/api/formation?*', (route) => route.fulfill({ status: 500, json: {} }));
+
+  test('안내와 다시 시도만 보여주고, 다시 시도하면 목록이 나온다', async ({ page }) => {
+    await failList(page);
+    await page.goto('/#/teams/1');
+    await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
+    await expect(page.getByRole('link', { name: '선수 관리' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '새 라인업' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: /라인업/ })).toBeHidden();
+    await expect(page.getByText('첫 라인업을 만들어 보세요')).toBeHidden();
+
+    // 다시 실패하면 안내가 또 나옵니다.
+    await button(page, '다시 시도').click();
+    await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
+
+    await page.unroute('**/api/formation?*');
+    await button(page, '다시 시도').click();
+    await expect(page.getByText('저장된 전술')).toBeVisible();
+    await expect(page.getByText('정보를 불러오지 못했어요')).toBeHidden();
+    await expect(page.getByText('선수 11명')).toBeVisible();
+    await expect(page.getByRole('link', { name: '새 라인업' })).toBeVisible();
+  });
+
+  test('삭제한 뒤 목록을 다시 불러오지 못해도 보던 목록은 남는다', async ({ page }) => {
+    await page.goto('/#/teams/1');
+    await button(page, '선택').click();
+    await page.getByText('저장된 전술').click();
+    await failList(page);
+    await button(page, '1개 삭제').click();
+    await button(page, '삭제').click();
+    await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
+    await expect(page.getByText('저장된 전술')).toBeVisible();
+
+    await page.unroute('**/api/formation?*');
+    await button(page, '다시 시도').click();
+    await expect(page.getByText('첫 라인업을 만들어 보세요')).toBeVisible();
   });
 });
 

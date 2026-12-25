@@ -8,6 +8,7 @@ import { useApiClient } from '../api/ApiClient';
 import Button from '../components/common/Button';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import Skeleton from '../components/common/Skeleton';
+import EmptyState from '../components/EmptyState';
 import FormationThumbnail from '../components/FormationThumbnail';
 import TeamBadge from '../components/TeamBadge';
 import { formatShortDate, isUpcoming } from '../utils/matchInfo';
@@ -88,11 +89,20 @@ const ListButton = (props) => (
   />
 );
 
+const LoadError = ({ onRetry }) => (
+  <p role="alert" className="pt-11.5 pb-7 text-center text-sm text-ink-2">
+    정보를 불러오지 못했어요
+    <button type="button" onClick={onRetry} className="h-11 px-2 font-semibold text-accent-text">
+      다시 시도
+    </button>
+  </p>
+);
+
 const TeamDetailPage = ({ team, teamId }) => {
   const api = useApiClient();
   const [formations, setFormations] = useState(null); // 불러오기 전에는 null
   const [playerCount, setPlayerCount] = useState(null);
-  const [error, setError] = useState('');
+  const [hasError, setHasError] = useState(false);
   const [isSelecting, setIsSelecting] = useState(false); // 삭제할 라인업을 고르는 중
   const [selectedIds, setSelectedIds] = useState([]);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -102,15 +112,14 @@ const TeamDetailPage = ({ team, teamId }) => {
     try {
       const res = await api.getFormationList(teamId);
       setFormations(res.data);
-      setError('');
+      setHasError(false);
     } catch (err) {
       console.error('포메이션 목록 조회 실패:', err);
-      setFormations((prev) => prev ?? []);
-      setError('라인업을 불러오지 못했습니다.');
+      setHasError(true);
     }
   }, [api, teamId]);
 
-  useEffect(() => {
+  const fetchAll = useCallback(() => {
     fetchFormations();
     api
       .getTeamPlayers(teamId)
@@ -118,6 +127,15 @@ const TeamDetailPage = ({ team, teamId }) => {
       .catch((err) => console.error('선수 목록 조회 실패:', err));
   }, [api, teamId, fetchFormations]);
 
+  useEffect(fetchAll, [fetchAll]);
+
+  const handleRetry = () => {
+    setHasError(false);
+    fetchAll();
+  };
+
+  // 이미 불러온 목록이 있으면 다시 불러오기에 실패해도 목록은 그대로 보여줍니다.
+  const isLoadFailed = hasError && formations === null;
   const hasFormations = formations?.length > 0;
 
   // 목록을 다시 불러온 뒤 없어진 라인업은 선택에서도 빠집니다.
@@ -165,7 +183,9 @@ const TeamDetailPage = ({ team, teamId }) => {
         <TeamBadge size="lg" />
         <div className="min-w-0">
           <h1 className="text-headline leading-snug font-bold tracking-tight text-ink truncate">{team.name}</h1>
-          <p className="min-h-5 text-[13px] text-ink-3">{playerCount !== null && `선수 ${playerCount}명`}</p>
+          {!isLoadFailed && (
+            <p className="min-h-5 text-[13px] text-ink-3">{playerCount !== null && `선수 ${playerCount}명`}</p>
+          )}
         </div>
       </div>
 
@@ -177,25 +197,31 @@ const TeamDetailPage = ({ team, teamId }) => {
         선수 관리
       </Link>
 
-      <div className="mt-4 h-11 flex items-center justify-between border-b border-line">
-        <h2 className="text-body font-semibold text-ink">라인업 {formations && formations.length}</h2>
-        {hasFormations && (
-          <div className="-mr-2 flex gap-1">
-            {isSelecting && (
-              <ListButton onClick={toggleAll} disabled={isDeleting}>
-                {isAllSelected ? '모두 해제' : '모두 선택'}
+      {!isLoadFailed && (
+        <div
+          className={`mt-4 h-11 flex items-center justify-between border-b ${
+            formations?.length === 0 ? 'border-transparent' : 'border-line'
+          }`}
+        >
+          <h2 className="text-body font-semibold text-ink">라인업 {formations && formations.length}</h2>
+          {hasFormations && (
+            <div className="-mr-2 flex gap-1">
+              {isSelecting && (
+                <ListButton onClick={toggleAll} disabled={isDeleting}>
+                  {isAllSelected ? '모두 해제' : '모두 선택'}
+                </ListButton>
+              )}
+              <ListButton onClick={toggleSelecting} disabled={isDeleting}>
+                {isSelecting ? '취소' : '선택'}
               </ListButton>
-            )}
-            <ListButton onClick={toggleSelecting} disabled={isDeleting}>
-              {isSelecting ? '취소' : '선택'}
-            </ListButton>
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+        </div>
+      )}
 
-      {error && <p className="pt-4 text-sm text-danger">{error}</p>}
+      {hasError && <LoadError onRetry={handleRetry} />}
 
-      {formations === null ? (
+      {isLoadFailed ? null : formations === null ? (
         <div className="pt-4 grid grid-cols-2 gap-x-2.5 gap-y-4">
           {[1, 2, 3, 4].map((key) => (
             <Skeleton key={key} className="aspect-2/3 rounded-control" />
@@ -215,12 +241,10 @@ const TeamDetailPage = ({ team, teamId }) => {
           ))}
         </div>
       ) : (
-        !error && (
-          <p className="py-12 text-center text-sm leading-relaxed text-ink-2">
-            아직 라인업이 없어요.
-            <br />새 라인업을 눌러 첫 라인업을 짜 보세요.
-          </p>
-        )
+        <EmptyState
+          title="첫 라인업을 만들어 보세요"
+          description={'쿼터별로 선수를 배치하고 저장하면\n여기에 썸네일로 모여요'}
+        />
       )}
 
       {/* 화면 아래에 떠 있는 버튼. 넓은 화면에서도 본문 너비 안에 둡니다. */}
@@ -238,7 +262,7 @@ const TeamDetailPage = ({ team, teamId }) => {
                 ? `${selectedFormations.length}개 삭제`
                 : '삭제할 라인업을 선택하세요'}
           </Button>
-        ) : (
+        ) : !isLoadFailed && (
           <Link
             to={`/teams/${teamId}/formation`}
             state={{ team }}

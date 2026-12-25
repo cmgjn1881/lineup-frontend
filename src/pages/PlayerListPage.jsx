@@ -6,6 +6,7 @@ import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { CircleX, Edit, Search } from 'lucide-react';
 import LoadingOverlay from '../components/common/LoadingOverlay';
+import EmptyState from '../components/EmptyState';
 import PlayerFormModal from '../components/PlayerFormModal';
 import Button from '../components/common/Button';
 import Skeleton from '../components/common/Skeleton';
@@ -164,19 +165,23 @@ const PlayerListPage = ({ teamId }) => {
     }
   }, [teamId, fetchPlayers]);
 
-  // 헤더에 제목과 '추가' 버튼을 표시합니다.
+  const isEmpty = !loading && !error && players.length === 0;
+
+  // 헤더에 제목과 '추가' 버튼을 표시합니다. 선수가 없으면 본문에 추가 버튼이 있으므로 헤더에서는 숨깁니다.
   useEffect(() => {
     setTitle('선수 관리');
     setActions(
-      <button type="button" onClick={handleCreateClick} className="h-11 px-3 text-body font-semibold text-accent-text">
-        추가
-      </button>
+      isEmpty ? null : (
+        <button type="button" onClick={handleCreateClick} className="h-11 px-3 text-body font-semibold text-accent-text">
+          추가
+        </button>
+      )
     );
     return () => {
       setTitle(null);
       setActions(null);
     };
-  }, [setTitle, setActions]);
+  }, [setTitle, setActions, isEmpty]);
 
   const isFirstLoading = loading && players.length === 0;
 
@@ -258,10 +263,17 @@ const PlayerListPage = ({ teamId }) => {
             </div>
           ))}
         </div>
+      ) : isEmpty ? (
+        <EmptyState
+          title="선수를 등록해 주세요"
+          description={'등번호와 포지션을 등록하면\n라인업 보드에 유니폼으로 나와요'}
+        >
+          <Button variant="neutral" onClick={handleCreateClick} className="mt-6 h-12 w-full">
+            선수 추가
+          </Button>
+        </EmptyState>
       ) : visibleGroups.length === 0 ? (
-        <p className="py-12 text-center text-sm text-ink-2">
-          {players.length === 0 ? '등록된 선수가 없습니다.' : '조건에 맞는 선수가 없습니다.'}
-        </p>
+        <p className="py-12 text-center text-sm text-ink-2">조건에 맞는 선수가 없습니다.</p>
       ) : (
         visibleGroups.map(({ key, label, players: groupPlayers }) => (
           <section key={key} className="px-4.5 pb-3">
