@@ -6,11 +6,9 @@ import FootballPitch from '../components/FootballPitch';
 import PlayerIcon from '../components/PlayerIcon';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import LeaveDialog from '../components/LeaveDialog';
-import PlayerListPanel from '../components/PlayerListPanel';
 import { ChartNoAxesColumn, RotateCcw, Share } from 'lucide-react';
 import Button from '../components/common/Button';
 import { useApiClient } from '../api/ApiClient';
-import PlayerListModal from '../components/PlayerListModal';
 import { useFormationDrag } from '../hooks/useFormationDrag';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
 import SaveFormationSheet from '../components/SaveFormationSheet';
@@ -57,8 +55,6 @@ const FormationPage = ({ team, teamId }) => {
     draggingId,
     setPitchRef,
     handleMouseDown,
-    activeSlot,
-    handleSlotClick,
     isDragClick,
     handleAssignPlayer,
     resetFormation,
@@ -264,11 +260,11 @@ const FormationPage = ({ team, teamId }) => {
   const getHint = () => {
     if (pickedPlayer) return `${pickedPlayer.name} 선수를 넣을 자리를 눌러주세요`;
     if (selectedSlot && !isLowScreen) {
-      return unassignedPlayers.length > 0
-        ? `${selectedSlot.name} 선수와 바꿀 선수를 아래에서 눌러주세요`
-        : `${selectedSlot.name} 선수를 선택했어요`;
+      const { dbPlayerId, name, posKey } = selectedSlot;
+      if (unassignedPlayers.length === 0) return dbPlayerId ? `${name} 선수를 선택했어요` : `${posKey} 자리를 선택했어요`;
+      return dbPlayerId ? `${name} 선수와 바꿀 선수를 아래에서 눌러주세요` : `${posKey} 자리에 넣을 선수를 아래에서 눌러주세요`;
     }
-    return `드래그로 위치 이동 · ${isLowScreen ? '자리를 탭하면 선수 배정' : '아래 선수 → 자리 순서로 탭하면 배정'}`;
+    return `드래그로 위치 이동 · ${isLowScreen ? '자리를 탭하면 선수 배정' : '자리와 아래 선수를 차례로 탭하면 배정'}`;
   };
   const isHintActive = pickedPlayer || (selectedSlot && !isLowScreen);
 
@@ -279,11 +275,8 @@ const FormationPage = ({ team, teamId }) => {
     if (pickedPlayer) {
       handleAssignPlayer(player.id, pickedPlayer);
       setPickedPlayer(null);
-    } else if (isLowScreen || player.dbPlayerId) {
-      setSelectedSlotId(player.id === selectedSlotId ? null : player.id); // 다시 누르면 선택을 풉니다.
     } else {
-      setSelectedSlotId(null);
-      handleSlotClick(player.id, player.posKey);
+      setSelectedSlotId(player.id === selectedSlotId ? null : player.id); // 다시 누르면 선택을 풉니다.
     }
   };
 
@@ -435,21 +428,6 @@ const FormationPage = ({ team, teamId }) => {
           quartersByPlayer={quartersByPlayer}
           onClose={() => setIsStatusOpen(false)}
         />
-      )}
-
-      {/* 빈 자리를 눌렀을 때 */}
-      {activeSlot && (
-        <PlayerListModal
-          isOpen={!!activeSlot}
-          onClose={() => handleSlotClick(null)}
-          title={`'${activeSlot.posKey}' 포지션 선수 배정`}
-        >
-          <PlayerListPanel
-            allPlayers={unassignedPlayers}
-            loading={playersLoading}
-            onPlayerClick={(player) => handleAssignPlayer(activeSlot.id, player)}
-          />
-        </PlayerListModal>
       )}
 
       {isSaveModalOpen && (

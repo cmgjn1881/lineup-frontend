@@ -11,6 +11,8 @@ const LCM = 7;
 
 // 배정된 선수를 선택하면 나오는 안내. 모두 배정된 상태라 바꿀 선수는 없습니다.
 const swapHint = '선수7 선수를 선택했어요';
+// 빈 자리를 선택하면 나오는 안내
+const emptySlotHint = /자리에 넣을 선수를 아래에서 눌러주세요/;
 
 let calls;
 
@@ -28,13 +30,13 @@ const saveAs = async (page, name) => {
 };
 
 test.describe('선수 탭과 드래그', () => {
-  test('빈 자리를 탭하면 위치는 그대로이고 선수 배정 창이 열린다', async ({ page }) => {
+  test('빈 자리를 탭하면 위치는 그대로이고 그 자리가 선택된다', async ({ page }) => {
     const before = await getSlots(page);
     // 아이콘 가장자리를 눌러도 움직이지 않아야 합니다.
     const box = await icons(page).nth(RCM).boundingBox();
     await page.mouse.click(box.x + 4, box.y + box.height - 6);
 
-    await expect(page.getByText('포지션 선수 배정')).toBeVisible();
+    await expect(page.getByText(emptySlotHint)).toBeVisible();
     expect(await getSlots(page)).toEqual(before);
   });
 
@@ -43,7 +45,7 @@ test.describe('선수 탭과 드래그', () => {
     await dragIcon(page, CDM, { x: from.x, y: from.y - 90 });
 
     await expect.poll(async () => (await getSlots(page))[CDM].position).toBe('CM');
-    await expect(page.getByText('포지션 선수 배정')).toBeHidden();
+    await expect(page.getByText(emptySlotHint)).toBeHidden();
   });
 
   test('배정된 선수를 드래그하면 선택되지 않고, 탭하면 선택된다', async ({ page }) => {
@@ -269,7 +271,7 @@ test.describe('라인업 공유', () => {
   const fillSecondQuarter = async (page) => {
     await quarterTab(page, 2).click();
     await icons(page).first().click();
-    await page.locator('.fixed.inset-0').getByText('선수1', { exact: true }).click();
+    await page.getByRole('region', { name: '배정되지 않은 선수' }).getByText('선수1', { exact: true }).click();
     await expect(icons(page).first()).toContainText('선수1');
   };
 

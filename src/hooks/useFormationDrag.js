@@ -67,7 +67,6 @@ export const useFormationDrag = (referees) => {
   });
   const [activeQuarter, setActiveQuarter] = useState(1);
   const [draggingId, setDraggingId] = useState(null);
-  const [activeSlot, setActiveSlot] = useState(null);
   const [pitchRef, setPitchRef] = useState(null);
   // 마지막으로 저장하거나 불러온 상태
   const [savedSnapshot, setSavedSnapshot] = useState(EMPTY_SNAPSHOT);
@@ -152,20 +151,6 @@ export const useFormationDrag = (referees) => {
     []
   );
 
-  // 2. 💡 [추가] 슬롯 클릭 및 배정 핸들러
-  const handleSlotClick = useCallback((id, posKey) => {
-    if (isDraggingRef.current) {
-      return;
-    }
-
-    if (id === null) {
-      setActiveSlot(null);
-      return;
-    }
-
-    setActiveSlot((prev) => (prev?.id === id ? null : { id, posKey }));
-  }, []);
-
   // 드래그 직후 발생하는 click 이벤트를 실제 클릭과 구분할 때 사용합니다.
   const isDragClick = useCallback(() => isDraggingRef.current, []);
 
@@ -186,7 +171,6 @@ export const useFormationDrag = (referees) => {
             : p
         ),
       }));
-      setActiveSlot(null); // 배정 후 모달 닫기
     },
     [activeQuarter]
   );
@@ -400,11 +384,9 @@ export const useFormationDrag = (referees) => {
     activeQuarter,
     setActiveQuarter: handleQuarterChange,
     draggingId,
-    activeSlot,
     setPitchRef,
     handleMouseDown,
     resetFormation,
-    handleSlotClick,
     isDragClick,
     handleAssignPlayer,
     isDirty,

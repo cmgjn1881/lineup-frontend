@@ -35,6 +35,33 @@ test('이미 배정된 자리를 누르면 교체되고, 빠진 선수가 목록
   await expect(button(page, '내리기')).toBeHidden();
 });
 
+test.describe('빈 자리를 누르면', () => {
+  const hint = (page, position) => page.getByText(`${position} 자리에 넣을 선수를 아래에서 눌러주세요`);
+
+  test('창 없이 아래 목록에서 골라 넣고, 다음 빈 자리로 넘어간다', async ({ page }) => {
+    await icons(page).first().click();
+    await expect(hint(page, 'GK')).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(button(page, '내리기')).toBeHidden();
+    // 포지션이 같은 선수가 먼저 나옵니다.
+    await expect(list(page).getByRole('button', { name: /선수\d+ / }).first()).toContainText('선수1');
+
+    for (let number = 1; number <= 11; number++) await player(page, `선수${number}`).click();
+    await expect(quarterTab(page, 1)).toContainText('11명');
+    await expect(icons(page).nth(CDM)).toContainText('선수7');
+    await expect(page.getByText(/드래그로 위치 이동/)).toBeVisible();
+  });
+
+  test('다시 누르면 선택이 풀리고, 다른 자리를 누르면 그 자리로 옮겨간다', async ({ page }) => {
+    await icons(page).nth(CDM).click();
+    await icons(page).first().click();
+    await expect(hint(page, 'GK')).toBeVisible();
+    await icons(page).first().click();
+    await expect(hint(page, 'GK')).toBeHidden();
+    await expect(quarterTab(page, 1)).toContainText('0명');
+  });
+});
+
 test.describe('배정된 선수를 누르면', () => {
   test.beforeEach(async ({ page }) => {
     await player(page, '선수7').click();

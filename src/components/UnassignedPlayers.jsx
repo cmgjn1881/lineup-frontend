@@ -3,8 +3,8 @@ import Skeleton from './common/Skeleton';
 import PlayerTile from './PlayerTile';
 import RemoveButton from './RemoveButton';
 
-// 현재 쿼터에 배정되지 않은 선수 목록. 선수를 고른 뒤 경기장의 자리를 누르면 배정됩니다.
-// selectedSlot: 경기장에서 고른, 선수가 배정된 자리. 여기서 고른 선수와 바꾸거나 onRemove로 내립니다.
+// 현재 쿼터에 배정되지 않은 선수 목록. 선수와 경기장의 자리를 차례로 누르면(순서 무관) 배정됩니다.
+// selectedSlot: 경기장에서 먼저 고른 자리. 이미 배정된 선수가 있으면 바꾸거나 onRemove로 내립니다.
 const UnassignedPlayers = ({ players, loading, pickedId, onPick, selectedSlot, onRemove, quartersByPlayer, onOpenStatus }) => (
   <section aria-label="배정되지 않은 선수">
     <div className="px-4.5 h-11 flex items-center justify-between text-[13px] font-bold text-ink">
@@ -18,7 +18,7 @@ const UnassignedPlayers = ({ players, loading, pickedId, onPick, selectedSlot, o
 
     {/* 자리를 고를 때마다 새로 그려 목록의 맨 앞부터 보여줍니다. */}
     <div key={selectedSlot?.id} className="h-12.5 px-4.5 flex gap-2 overflow-x-auto [scrollbar-width:none]">
-      {selectedSlot && (
+      {selectedSlot?.dbPlayerId && (
         <RemoveButton onClick={onRemove} className="h-12.5 pl-3 pr-3.5 ring-[1.5px] ring-inset ring-surface-3 text-ink-2" />
       )}
       {loading ? (
