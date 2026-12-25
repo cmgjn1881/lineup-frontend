@@ -18,8 +18,6 @@ const calculateInitialFormation = () => {
   });
 };
 
-const ICON_SIZE_PX = 64;
-const POSITION_TEXT_OFFSET_PX = 12;
 const DRAG_THRESHOLD_PX = 3; // 이 거리보다 많이 움직여야 드래그로 봅니다.
 const SWAP_THRESHOLD = 5; // 이 거리(%) 안에 다른 선수가 있으면 자리를 바꿉니다.
 
@@ -32,9 +30,10 @@ const getClientPoint = (event) => {
 // 화면 좌표를 경기장 좌표(%)로 바꿉니다. 아이콘이 경기장 밖이나 GK 구역으로 나가지 않도록 제한합니다.
 const toPitchPosition = ({ clientX, clientY }, pitchElement) => {
   const rect = pitchElement.getBoundingClientRect();
-  const halfWidth = (ICON_SIZE_PX / 2 / rect.width) * 100;
-  const halfHeight = (ICON_SIZE_PX / 2 / rect.height) * 100;
-  const topMargin = ((ICON_SIZE_PX / 2 + POSITION_TEXT_OFFSET_PX) / rect.height) * 100;
+  const { offsetWidth, offsetHeight } = pitchElement.querySelector('[data-player-icon]'); // 화면 높이에 따라 다릅니다.
+  const halfWidth = (offsetWidth / 2 / rect.width) * 100;
+  const halfHeight = (offsetWidth / 2 / rect.height) * 100;
+  const topMargin = ((offsetHeight / 2 + 2) / rect.height) * 100;
   const maxY = SLOT_ZONES_BOUNDS.GK.minY - halfHeight;
 
   const x = ((clientX - rect.left) / rect.width) * 100;
@@ -88,11 +87,6 @@ export const useFormationDrag = (referees) => {
   const markAsSaved = useCallback(() => {
     setSavedSnapshot(currentSnapshot);
   }, [currentSnapshot]);
-
-  // 저장본이 삭제된 경우처럼, 현재 상태를 '저장된 적 없음'으로 표시합니다.
-  const markAsUnsaved = useCallback(() => {
-    setSavedSnapshot(EMPTY_SNAPSHOT);
-  }, []);
 
   // ⭐️ [개선 제안] 쿼터 변경 및 자동 생성 로직
   const handleQuarterChange = useCallback((quarter) => {
@@ -416,6 +410,5 @@ export const useFormationDrag = (referees) => {
     isDirty,
     loadFormation,
     markAsSaved,
-    markAsUnsaved,
   };
 };

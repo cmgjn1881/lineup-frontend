@@ -5,35 +5,43 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import FootballPitch from '../components/FootballPitch';
 import PlayerIcon from '../components/PlayerIcon';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import LeaveDialog from '../components/LeaveDialog';
 import PlayerListPanel from '../components/PlayerListPanel';
-import { RotateCcw, List, Share } from 'lucide-react';
+import { ChartNoAxesColumn, RotateCcw, Share } from 'lucide-react';
 import Button from '../components/common/Button';
 import { useApiClient } from '../api/ApiClient';
 import PlayerListModal from '../components/PlayerListModal';
 import { useFormationDrag } from '../hooks/useFormationDrag';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
 import FormationNameModal from '../components/FormationNameModal';
-import FormationLoadModal from '../components/FormationLoadModal';
-import PlayerDetailModal from '../components/PlayerDetailModal';
 import ShareScreen from '../components/ShareScreen';
 import QuarterStatusSheet from '../components/QuarterStatusSheet';
+import SlotSheet from '../components/SlotSheet';
 import UnassignedPlayers from '../components/UnassignedPlayers';
 import { formatMatch } from '../utils/matchInfo';
-import { compareByPosition } from '../utils/positions';
+import { compareByPosition, putMatchingFirst } from '../utils/positions';
+import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import { usePageNavigation } from '../hooks/usePageNavigation.js';
 import { useFormationManager } from '../hooks/useFormationManager.js';
-import toast from 'react-hot-toast';
 import LoadingOverlay from '../components/common/LoadingOverlay.jsx';
 
 const TOOL_BUTTON =
   'w-13 min-h-11 flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold text-ink-2 hover:text-ink transition duration-150 active:scale-98';
 
-// 경기장 전체가 스크롤 없이 보이도록 남는 높이에 너비를 맞춥니다. (6.25rem은 경기장 위쪽 영역의 높이)
-// 선수 아이콘이 겹치지 않게 280px보다 작아지지는 않으며, 그보다 낮은 화면에서는 스크롤됩니다.
-const PITCH_FIT = 'w-[min(100%,max(280px,(100cqh-6.25rem)*2/3))]';
+// 경기장을 남는 공간에 꽉 채웁니다. (6rem은 경기장 위쪽 영역의 높이) 세로로 긴 화면에서도 2:3보다 길어지지는 않습니다.
+// 10rem은 키보드가 올라온 때처럼 아주 낮은 화면을 위한 최소 높이이며, 이때만 스크롤됩니다.
+const PITCH_SIZE = 'h-[max(10rem,min(100cqh-6rem,150cqw))]';
+
+// 맨 위나 아래에 있는 선수의 이름과 출전 막대가 경기장 밖으로 잘리지 않도록 남겨 두는 높이.
+// 화면에 그리는 위치만 바꾸고, 저장하는 좌표는 그대로입니다.
+const PITCH_INSET = '[--inset-top:2.5rem] [--inset-bottom:3.125rem] compact:[--inset-top:1.875rem] compact:[--inset-bottom:2.375rem]';
+
+// 이보다 낮은 화면(아이폰 SE 등)에서는 선수 목록까지 놓으면 경기장이 너무 작아져 자리 이름을 표시할 수 없습니다.
+// 이때는 목록을 빼고, 자리를 누르면 바텀 시트에서 선수를 고르게 합니다.
+const LOW_SCREEN = '(max-height: 757px)';
 
 const FormationPage = ({ team, teamId }) => {
-  const { setActions, setTitle } = useHeaderActions();
+  const { setTitle } = useHeaderActions();
   const api = useApiClient();
   const { formationId: routeFormationId } = useParams();
   const navigate = useNavigate();
@@ -56,15 +64,14 @@ const FormationPage = ({ team, teamId }) => {
     resetFormation,
     isDirty,
     markAsSaved,
-    markAsUnsaved,
   } = useFormationDrag(referees);
 
   const [teamPlayers, setTeamPlayers] = useState([]);
   const [playersLoading, setPlayersLoading] = useState(true);
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [pickedPlayer, setPickedPlayer] = useState(null); // 목록에서 골라 배정할 자리를 기다리는 선수
-  const [isPlayerDetailModalOpen, setIsPlayerDetailModalOpen] = useState(false);
-  const [selectedPlayerSlot, setSelectedPlayerSlot] = useState(null);
+  const isLowScreen = useMediaQuery(LOW_SCREEN);
+  const [selectedSlotId, setSelectedSlotId] = useState(null); // 넣거나 바꿀 선수를 고르는 중인 자리
   const [isShareOpen, setIsShareOpen] = useState(false);
 
   // 이미 화면에 반영한 주소의 포메이션 ID. 주소가 이 값과 다를 때만 새로 불러옵니다.
@@ -96,10 +103,14 @@ const FormationPage = ({ team, teamId }) => {
     resetFormationName(); // 훅에서 가져온 함수 호출
     setReferees({ 1: '', 2: '', 3: '', 4: '' });
     setPickedPlayer(null);
+    setSelectedSlotId(null);
   };
 
   // 커스텀 훅 호출
-  const { confirmDialog, setConfirmDialog, handleReset } = usePageNavigation(isDirty, onResetConfirm);
+  const { confirmDialog, setConfirmDialog, handleReset, isLeaveBlocked, leave, stay } = usePageNavigation(
+    isDirty,
+    onResetConfirm
+  );
   const {
     isSaveModalOpen,
     setIsSaveModalOpen,
@@ -107,31 +118,20 @@ const FormationPage = ({ team, teamId }) => {
     setNewFormationName,
     newMatch,
     setNewMatch,
-    isLoadModalOpen,
-    setIsLoadModalOpen,
-    savedFormations,
-    loadError,
-    setLoadError,
     isLoadingFormation,
     isProcessing,
     currentFormationName,
     currentMatch,
-    handleLoad,
     handleSave,
     handleConfirmSave,
-    handleDeleteFormation,
-    handleSelectFormation,
     openFormation,
     resetFormationName,
   } = useFormationManager({
     api,
     teamId,
-    isDirty,
     formationsByQuarter,
     loadFormation,
     markAsSaved,
-    markAsUnsaved,
-    setConfirmDialog,
     teamPlayers,
     referees,
     setReferees,
@@ -170,81 +170,47 @@ const FormationPage = ({ team, teamId }) => {
     });
   }, [routeFormationId, playersLoading, openFormation, navigate, teamId, locationState]);
 
-  // 헤더에 포메이션 이름과 팀 이름을 표시합니다.
+  // 헤더에 '우리 팀 vs 상대 팀'(상대 팀이 없으면 우리 팀)과 포메이션 이름을 표시합니다.
+  const headerTitle = currentMatch.opponent ? `${teamName} vs ${currentMatch.opponent}` : teamName;
   useEffect(() => {
     setTitle(
       <>
-        <span className="block truncate">{currentFormationName || '새 라인업'}</span>
-        <small className="block text-caption font-medium text-ink-3 truncate">{teamName}</small>
+        <span className="block truncate">{headerTitle}</span>
+        <small className="block text-caption font-medium text-ink-3 truncate">{currentFormationName || '새 라인업'}</small>
       </>
     );
     return () => setTitle(null);
-  }, [setTitle, currentFormationName, teamName]);
+  }, [setTitle, headerTitle, currentFormationName]);
 
-  // 헤더에 '리스트 목록' 버튼을 추가하기 위한 useEffect
+  // 나가려다 '저장하기'를 고르면, 저장을 마친 뒤 이전 화면으로 돌아갑니다.
+  const leaveAfterSaveRef = useRef(false);
+  const [isLeavingAfterSave, setIsLeavingAfterSave] = useState(false);
+
   useEffect(() => {
-    setActions(
-      <button
-        onClick={handleLoad}
-        className="w-11 h-11 grid place-items-center text-ink rounded-full transition duration-150"
-        aria-label="포메이션 불러오기"
-      >
-        <List className="w-5 h-5" />
-      </button>
-    );
+    // 저장이 반영되기 전에 이동하면 다시 막히므로 isDirty가 풀린 뒤에 이동합니다.
+    if (!isLeavingAfterSave || isDirty) return;
+    // 새 탭에서 바로 연 화면은 돌아갈 기록이 없으므로 팀 화면으로 갑니다.
+    navigate(...(window.history.state?.idx > 0 ? [-1] : [`/teams/${teamId}`]));
+  }, [isLeavingAfterSave, isDirty, navigate, teamId]);
 
-    // 페이지를 벗어날 때(unmount) 헤더 버튼을 정리합니다.
-    return () => {
-      setActions(null);
-    };
-  }, [setActions, handleLoad]);
-
-  const handleCloseLoadModal = () => {
-    setIsLoadModalOpen(false);
-    setLoadError(null);
+  const handleSaveAndLeave = () => {
+    stay();
+    leaveAfterSaveRef.current = handleSave();
   };
 
-  const handleClosePlayerDetailModal = () => {
-    setIsPlayerDetailModalOpen(false);
-    setSelectedPlayerSlot(null);
+  const handleSaveModalConfirm = async () => {
+    const isSaved = await handleConfirmSave();
+    if (isSaved && leaveAfterSaveRef.current) setIsLeavingAfterSave(true);
+  };
+
+  const handleSaveClick = () => {
+    leaveAfterSaveRef.current = false;
+    handleSave();
   };
 
   const handleCloseSaveModal = () => {
     setIsSaveModalOpen(false);
     setNewFormationName('');
-  };
-
-  // 할당된 선수 슬롯에서 선수 정보를 제거합니다.
-  const handleRemovePlayerFromSlot = () => {
-    if (!selectedPlayerSlot) return;
-    // 1. 선수가 없는 '빈 슬롯' 데이터 객체 생성
-    // dbPlayerId, name, backNumber 등을 null/undefined로 만듭니다.
-    const emptyPlayer = {
-      id: null,
-      dbPlayerId: null,
-      name: null,
-      backNumber: null,
-      // 나머지 필드는 훅이 알아서 처리하거나 빈 값으로 설정
-    };
-
-    handleAssignPlayer(selectedPlayerSlot.id, emptyPlayer);
-
-    toast.success(`선수 ${selectedPlayerSlot.name}을(를) 슬롯에서 제거했습니다.`);
-
-    // 3. 모달 닫기 및 상태 초기화
-    setSelectedPlayerSlot(null);
-    setIsPlayerDetailModalOpen(false);
-  };
-
-  // 선수 목록 모달을 다시 띄워 수정을 허용합니다.
-  const handleModifyPlayer = () => {
-    if (!selectedPlayerSlot) return;
-
-    // 1. 상세 모달 닫기
-    setIsPlayerDetailModalOpen(false);
-
-    // 2. 선수 목록 모달 열기
-    handleSlotClick(selectedPlayerSlot.id, selectedPlayerSlot.posKey);
   };
 
   // 선수별로 출전하는 쿼터 목록
@@ -258,15 +224,53 @@ const FormationPage = ({ team, teamId }) => {
     return result;
   }, [formationsByQuarter]);
 
-  // 현재 쿼터에 배정되지 않은 선수
-  const unassignedPlayers = teamPlayers
+  const selectedSlot = formationsByQuarter[activeQuarter]?.find((slot) => slot.id === selectedSlotId);
+
+  // 현재 쿼터에 배정되지 않은 선수. 자리를 골랐으면 그 자리에 맞는 선수가 먼저 옵니다.
+  const sortedUnassigned = teamPlayers
     .filter((player) => !quartersByPlayer[player.id]?.includes(activeQuarter))
     .sort(compareByPosition);
+  const unassignedPlayers = selectedSlot ? putMatchingFirst(sortedUnassigned, selectedSlot.posKey) : sortedUnassigned;
 
   const handleSelectQuarter = (quarter) => {
     setPickedPlayer(null);
+    setSelectedSlotId(null);
     setActiveQuarter(quarter);
   };
+
+  // 빈 자리를 채웠으면 다음 빈 자리로 넘어가고, 더 채울 것이 없거나 교체였으면 선택을 풉니다.
+  const handleSelectForSlot = (player) => {
+    handleAssignPlayer(selectedSlot.id, player);
+
+    const slots = formationsByQuarter[activeQuarter];
+    const index = slots.indexOf(selectedSlot);
+    const nextSlot = [...slots.slice(index + 1), ...slots.slice(0, index)].find((slot) => !slot.dbPlayerId);
+    const canContinue = !selectedSlot.dbPlayerId && unassignedPlayers.length > 1;
+    setSelectedSlotId(canContinue && nextSlot ? nextSlot.id : null);
+  };
+
+  const handleRemoveFromSlot = () => {
+    handleAssignPlayer(selectedSlot.id, {});
+    setSelectedSlotId(null);
+  };
+
+  // 선수가 없는 잔디를 누르면 선택을 풉니다.
+  const handlePitchClick = (e) => {
+    if (isDragClick() || e.target.closest('[data-player-icon]')) return;
+    setPickedPlayer(null);
+    setSelectedSlotId(null);
+  };
+
+  const getHint = () => {
+    if (pickedPlayer) return `${pickedPlayer.name} 선수를 넣을 자리를 눌러주세요`;
+    if (selectedSlot && !isLowScreen) {
+      return unassignedPlayers.length > 0
+        ? `${selectedSlot.name} 선수와 바꿀 선수를 아래에서 눌러주세요`
+        : `${selectedSlot.name} 선수를 선택했어요`;
+    }
+    return `드래그로 위치 이동 · ${isLowScreen ? '자리를 탭하면 선수 배정' : '아래 선수 → 자리 순서로 탭하면 배정'}`;
+  };
+  const isHintActive = pickedPlayer || (selectedSlot && !isLowScreen);
 
   const handleSlotPress = (player) => {
     // 드래그로 위치를 옮긴 직후에는 아무것도 하지 않습니다.
@@ -275,10 +279,10 @@ const FormationPage = ({ team, teamId }) => {
     if (pickedPlayer) {
       handleAssignPlayer(player.id, pickedPlayer);
       setPickedPlayer(null);
-    } else if (player.dbPlayerId) {
-      setSelectedPlayerSlot(player);
-      setIsPlayerDetailModalOpen(true);
+    } else if (isLowScreen || player.dbPlayerId) {
+      setSelectedSlotId(player.id === selectedSlotId ? null : player.id); // 다시 누르면 선택을 풉니다.
     } else {
+      setSelectedSlotId(null);
       handleSlotClick(player.id, player.posKey);
     }
   };
@@ -334,11 +338,11 @@ const FormationPage = ({ team, teamId }) => {
           })}
         </div>
 
-        <FootballPitch ref={setPitchRef} className={PITCH_FIT}>
+        <FootballPitch ref={setPitchRef} className={`${PITCH_SIZE} ${PITCH_INSET}`} onClick={handlePitchClick}>
           {formationsByQuarter[activeQuarter]?.map((player) => (
             <div
               key={player.id}
-              className={`absolute ${
+              className={`absolute ${selectedSlot && !isLowScreen && player.id !== selectedSlotId ? 'opacity-45' : ''} ${
                 player.id === draggingId
                   ? ''
                   : 'transition-[left,top] duration-500 ease-spring motion-reduce:transition-none'
@@ -347,7 +351,7 @@ const FormationPage = ({ team, teamId }) => {
               onTouchStart={(e) => handleMouseDown(e, player.id)}
               onClick={() => handleSlotPress(player)}
               style={{
-                top: `${player.y}%`,
+                top: `clamp(var(--inset-top), ${player.y}%, 100% - var(--inset-bottom))`,
                 left: `${player.x}%`,
                 transform: 'translate(-50%, -50%)',
                 zIndex: player.id === draggingId ? 10 : 1, // 드래그 중인 선수를 위로 올립니다.
@@ -358,6 +362,7 @@ const FormationPage = ({ team, teamId }) => {
                 player={player}
                 isDragging={player.id === draggingId}
                 isTarget={!!pickedPlayer}
+                isSelected={player.id === selectedSlotId}
                 quarters={quartersByPlayer[player.dbPlayerId]}
               />
             </div>
@@ -365,29 +370,37 @@ const FormationPage = ({ team, teamId }) => {
         </FootballPitch>
       </div>
 
-      {/* 2. 배정되지 않은 선수와 버튼: 항상 화면 아래에 있습니다. */}
+      {/* 2. 배정되지 않은 선수(낮은 화면에서는 시트로 표시)와 버튼: 항상 화면 아래에 있습니다. */}
       <div className="shrink-0 bg-canvas pb-3">
         <p
           role="status"
-          className={`px-4.5 pt-1.5 text-xs truncate ${pickedPlayer ? 'font-semibold text-accent-text' : 'text-ink-3'}`}
+          className={`px-4.5 pt-1.5 text-xs truncate ${isHintActive ? 'font-semibold text-accent-text' : 'text-ink-3'}`}
         >
-          {pickedPlayer
-            ? `${pickedPlayer.name} 선수를 넣을 자리를 눌러주세요`
-            : '드래그로 위치 이동 · 아래 선수 → 자리 순서로 탭하면 배정'}
+          {getHint()}
         </p>
-        <UnassignedPlayers
-          players={unassignedPlayers}
-          loading={playersLoading}
-          pickedId={pickedPlayer?.id}
-          onPick={setPickedPlayer}
-          quartersByPlayer={quartersByPlayer}
-          onOpenStatus={() => setIsStatusOpen(true)}
-        />
+        {!isLowScreen && (
+          <UnassignedPlayers
+            players={unassignedPlayers}
+            loading={playersLoading}
+            pickedId={pickedPlayer?.id}
+            onPick={selectedSlot ? handleSelectForSlot : setPickedPlayer}
+            selectedSlot={selectedSlot}
+            onRemove={handleRemoveFromSlot}
+            quartersByPlayer={quartersByPlayer}
+            onOpenStatus={() => setIsStatusOpen(true)}
+          />
+        )}
         <div className="mt-2.5 px-3.5 flex items-center gap-1">
           <button type="button" onClick={handleReset} className={TOOL_BUTTON} aria-label="포메이션 초기화">
             <RotateCcw className="w-5.5 h-5.5" strokeWidth={1.8} />
             초기화
           </button>
+          {isLowScreen && (
+            <button type="button" onClick={() => setIsStatusOpen(true)} className={TOOL_BUTTON}>
+              <ChartNoAxesColumn className="w-5.5 h-5.5" strokeWidth={1.8} />
+              출전 현황
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsShareOpen(true)}
@@ -397,11 +410,24 @@ const FormationPage = ({ team, teamId }) => {
             <Share className="w-5.5 h-5.5" strokeWidth={1.8} />
             공유
           </button>
-          <Button onClick={handleSave} className="grow ml-1.5" aria-label="포메이션 저장하기">
+          <Button onClick={handleSaveClick} className="grow ml-1.5" aria-label="포메이션 저장하기">
             저장하기
           </Button>
         </div>
       </div>
+
+      {isLowScreen && selectedSlot && (
+        <SlotSheet
+          key={selectedSlot.id}
+          slot={selectedSlot}
+          players={unassignedPlayers}
+          loading={playersLoading}
+          quartersByPlayer={quartersByPlayer}
+          onSelect={handleSelectForSlot}
+          onRemove={handleRemoveFromSlot}
+          onClose={() => setSelectedSlotId(null)}
+        />
+      )}
 
       {isStatusOpen && (
         <QuarterStatusSheet
@@ -426,32 +452,14 @@ const FormationPage = ({ team, teamId }) => {
         </PlayerListModal>
       )}
 
-      <FormationLoadModal
-        isOpen={isLoadModalOpen}
-        onClose={handleCloseLoadModal}
-        savedFormations={savedFormations}
-        onLoad={handleSelectFormation}
-        onDelete={handleDeleteFormation}
-        loadError={loadError}
-      />
-
       <FormationNameModal
         isOpen={isSaveModalOpen}
         onClose={handleCloseSaveModal}
-        onConfirm={handleConfirmSave}
+        onConfirm={handleSaveModalConfirm}
         value={newFormationName}
         onChange={(e) => setNewFormationName(e.target.value)}
         match={newMatch}
         onMatchChange={setNewMatch}
-      />
-
-      {/* 배정된 선수를 눌렀을 때 */}
-      <PlayerDetailModal
-        isOpen={isPlayerDetailModalOpen}
-        onClose={handleClosePlayerDetailModal}
-        selectedSlot={selectedPlayerSlot}
-        onRemove={handleRemovePlayerFromSlot}
-        onModify={handleModifyPlayer}
       />
 
       {/* 열 때마다 새로 마운트하여 이전 쿼터 선택이 남지 않도록 합니다. */}
@@ -465,6 +473,8 @@ const FormationPage = ({ team, teamId }) => {
         />
       )}
 
+      <LeaveDialog isOpen={isLeaveBlocked} onStay={stay} onLeave={leave} onSave={handleSaveAndLeave} />
+
       <ConfirmDialog
         isOpen={confirmDialog.isOpen}
         title={confirmDialog.title}
@@ -474,7 +484,6 @@ const FormationPage = ({ team, teamId }) => {
           setConfirmDialog({ ...confirmDialog, isOpen: false });
         }}
         onClose={() => {
-          confirmDialog.onClose?.();
           setConfirmDialog({ ...confirmDialog, isOpen: false });
         }}
         confirmText={confirmDialog.confirmText}

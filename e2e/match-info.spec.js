@@ -11,8 +11,10 @@ test.beforeEach(async ({ page }) => {
   await openFormation(page);
 });
 
-const SUMMARY = 'vs 강남 유나이티드 · 12.20 (일) 08:00 · 탄천 풋살장';
-const summary = (page) => page.getByText(/^vs /);
+const TITLE = 'FC테스트 vs 강남 유나이티드저장된 전술'; // 제목과 그 아래 포메이션 이름
+const SUMMARY = '12.20 (일) 08:00 · 탄천 풋살장';
+const title = (page) => page.locator('header');
+const summary = (page) => page.getByText(/탄천 풋살장|\d+\.\d+ \(.\)/);
 const openSaveModal = (page) => button(page, '포메이션 저장하기').click();
 
 const save = async (page) => {
@@ -21,16 +23,9 @@ const save = async (page) => {
   return (await request).postDataJSON();
 };
 
-test('목록에 경기 정보, 작성한 쿼터 수, 1쿼터 배치를 보여준다', async ({ page }) => {
-  await button(page, '포메이션 불러오기').click();
-  const modal = page.getByRole('dialog');
-  await expect(modal.getByText(SUMMARY)).toBeVisible();
-  await expect(modal.getByText(/^1\/4쿼터/)).toBeVisible();
-  await expect(modal.locator('svg text')).toHaveCount(11);
-});
-
 test('불러오면 화면과 저장 창에 한국 시각으로 표시하고, 그대로 저장하면 값이 바뀌지 않는다', async ({ page }) => {
   await loadSavedFormation(page);
+  await expect(title(page)).toContainText(TITLE);
   await expect(summary(page)).toHaveText(SUMMARY);
 
   await openSaveModal(page);
@@ -50,10 +45,12 @@ test('경기 일시와 장소를 지우고 저장하면 다시 불러와도 비�
   await page.getByLabel('경기 일시').fill('');
   await page.getByLabel('장소').fill('');
   expect(await save(page)).toMatchObject({ matchAt: null, matchPlace: '', clearMatch: true });
-  await expect(summary(page)).toHaveText('vs 강남 유나이티드');
+  await expect(title(page)).toContainText(TITLE);
+  await expect(summary(page)).toBeHidden();
 
-  await button(page, '포메이션 불러오기').click();
-  await expect(page.getByRole('dialog').getByText('vs 강남 유나이티드', { exact: true })).toBeVisible();
+  await loadSavedFormation(page);
+  await expect(title(page)).toContainText(TITLE);
+  await expect(summary(page)).toBeHidden();
 });
 
 test('고치다 취소하면 저장된 경기 정보로 돌아온다', async ({ page }) => {
@@ -61,6 +58,7 @@ test('고치다 취소하면 저장된 경기 정보로 돌아온다', async ({ 
   await openSaveModal(page);
   await page.getByLabel('상대 팀').fill('다른 팀');
   await button(page, '취소').click();
+  await expect(title(page)).toContainText(TITLE);
   await expect(summary(page)).toHaveText(SUMMARY);
   await openSaveModal(page);
   await expect(page.getByLabel('상대 팀')).toHaveValue('강남 유나이티드');
@@ -70,6 +68,7 @@ test('초기화하면 경기 정보도 비운다', async ({ page }) => {
   await loadSavedFormation(page);
   await button(page, '포메이션 초기화').click();
   await button(page, '초기화').click();
+  await expect(title(page)).toHaveText('FC테스트새 라인업');
   await expect(summary(page)).toBeHidden();
 });
 
@@ -80,4 +79,13 @@ test('저장 개수 제한을 넘으면 서버가 알려준 이유를 보여준�
   await openSaveModal(page);
   await button(page, '저장').click();
   await expect(page.getByText(message)).toBeVisible();
+});
+
+test('상대 팀이 없으면 헤더에 우리 팀과 포메이션 이름만 보여준다', async ({ page }) => {
+  await loadSavedFormation(page);
+  await openSaveModal(page);
+  await page.getByLabel('상대 팀').fill('');
+  await save(page);
+  await expect(title(page)).toHaveText('FC테스트저장된 전술');
+  await expect(summary(page)).toHaveText(SUMMARY);
 });

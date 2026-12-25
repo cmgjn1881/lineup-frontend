@@ -86,6 +86,13 @@
   }
 }
 
+/* 포메이션 화면의 스크롤 영역이 낮으면 선수 아이콘을 작게 그립니다. FormationPage.jsx의 PITCH_SIZE 참고 */
+@custom-variant compact {
+  @container (height < 490px) {
+    @slot;
+  }
+}
+
 /* 💡 [수정] @layer base를 사용하여 index.css의 핵심 스타일을 통합합니다. */
 @layer base {
   html {

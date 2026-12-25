@@ -165,10 +165,21 @@ export const openFormation = async (page) => {
 
 export const icons = (page) => page.locator('.cursor-grab');
 
+// 포메이션 화면에서 팀 화면으로 돌아가 저장된 전술의 썸네일을 누릅니다.
 export const loadSavedFormation = async (page) => {
-  await button(page, '포메이션 불러오기').click();
-  await page.getByText('저장된 전술', { exact: true }).click();
+  await button(page, '뒤로 가기').click();
+  await page.getByRole('link', { name: /저장된 전술/ }).click();
   await expect(icons(page).nth(6)).toContainText('선수7');
+};
+
+// 배정되지 않은 선수를 차례로 골라 현재 쿼터의 빈 자리를 모두 채웁니다.
+export const fillQuarter = async (page) => {
+  const unassigned = page.getByRole('region', { name: '배정되지 않은 선수' });
+  for (let index = 0; index < 11; index++) {
+    await unassigned.getByRole('button', { name: /^\d*\s*선수\d+ / }).first().click();
+    await icons(page).nth(index).click();
+  }
+  await expect(unassigned.getByText('0명')).toBeVisible();
 };
 
 // 11개 슬롯의 위치와 포지션 이름
@@ -196,7 +207,7 @@ export const dragIcon = async (page, index, to) => {
 
 export const expectLeaveWarning = async (page) => {
   await page.evaluate(() => window.history.back());
-  await expect(page.getByRole('heading', { name: '페이지를 나가시겠습니까?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '저장하지 않은 변경사항이 있어요' })).toBeVisible();
 };
 
 export const expectLeavesFreely = async (page) => {

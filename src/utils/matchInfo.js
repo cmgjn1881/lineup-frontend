@@ -57,9 +57,9 @@ export const formatMatchDate = (matchAt) => {
   return `${date.getMonth() + 1}월 ${date.getDate()}일 (${WEEKDAYS[date.getDay()]}) ${time}`;
 };
 
-// 'vs 강남 유나이티드 · 12.20 (일) 08:00 · 탄천 풋살장' 형태. 없는 항목은 건너뜁니다.
-export const formatMatch = ({ matchAt, matchPlace, opponent }) =>
-  [opponent && `vs ${opponent}`, matchAt && formatMatchAt(matchAt), matchPlace].filter(Boolean).join(' · ');
+// '12.20 (일) 08:00 · 탄천 풋살장' 형태. 없는 항목은 건너뜁니다.
+export const formatMatch = ({ matchAt, matchPlace }) =>
+  [matchAt && formatMatchAt(matchAt), matchPlace].filter(Boolean).join(' · ');
 
 // 경기 중에도 라인업을 바로 열 수 있도록, 시작하고 3시간까지는 다가오는 경기로 봅니다.
 const MATCH_DURATION_MS = 3 * 60 * 60 * 1000;

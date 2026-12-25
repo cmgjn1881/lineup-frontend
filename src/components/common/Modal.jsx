@@ -1,11 +1,15 @@
 import React, { useId } from 'react';
 
 // 모든 모달의 공통 틀. actions에 넣은 버튼은 같은 너비로 나란히 놓입니다.
-const Modal = ({ title, actions, children }) => {
+// onBackdropClick: 창 바깥을 눌렀을 때. 없으면 버튼으로만 닫힙니다.
+const Modal = ({ title, actions, onBackdropClick, children }) => {
   const titleId = useId();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-5.5 bg-black/60 animate-fade-in motion-reduce:animate-none">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-5.5 bg-black/60 animate-fade-in motion-reduce:animate-none"
+      onClick={(e) => e.target === e.currentTarget && onBackdropClick?.()}
+    >
       <div
         role="dialog"
         aria-modal="true"
