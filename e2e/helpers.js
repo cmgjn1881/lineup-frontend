@@ -62,6 +62,27 @@ const applyMatch = (formation, { matchAt, matchPlace, opponent, clearMatch }) =>
   return { ...rest, ...Object.fromEntries(Object.entries(next).filter(([, value]) => value)) };
 };
 
+// 콘솔의 home_notices와 같은 형식. 공지에는 type이 없습니다.
+export const NOTICES = [
+  { id: 1, title: '공유 카드를 넘겨보기 쉬워졌어요', body: '다음 카드가 옆에 살짝 보여요.', date: '2026.12.25', type: 'update', url: null },
+  { id: 2, title: '개인정보처리방침 개정 안내', date: '2025.12.19', url: 'https://example.com/privacy' },
+];
+
+// Firebase Remote Config 응답을 대체합니다. value는 home_notices의 문자열 값입니다.
+export const mockNotices = async (page, value = JSON.stringify(NOTICES)) => {
+  await page.route('https://firebaseinstallations.googleapis.com/**', (route) =>
+    route.fulfill({
+      json: { fid: 'cAAAAAAAAAAAAAAAAAAAAA', refreshToken: 'test', authToken: { token: 'test', expiresIn: '604800s' } },
+    })
+  );
+  await page.route('https://firebaseremoteconfig.googleapis.com/**', (route) =>
+    route.fulfill({
+      headers: { etag: `etag-${value.length}`, 'access-control-allow-origin': '*', 'access-control-expose-headers': 'etag' },
+      json: { state: 'UPDATE', templateVersion: '1', entries: { home_notices: value } },
+    })
+  );
+};
+
 // 모든 API 요청을 가짜 응답으로 대체하고, 요청 기록('GET /api/teams' 형태)을 반환합니다.
 // 응답 형식은 백엔드(lineup-maker-api)의 Controller와 Response DTO에 맞춥니다. 백엔드가 바뀌면 함께 수정하세요.
 export const mockApi = async (page, { teamsFail = false, teams: initialTeams = TEAMS, formations: initialFormations = [SAVED_FORMATION], players: initialPlayers = PLAYERS } = {}) => {
@@ -127,6 +148,7 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
     (url) => url.hostname !== 'localhost' && url.protocol.startsWith('http'),
     (route) => route.abort()
   );
+  await mockNotices(page);
   // API 서버 주소와 관계없이 가로채므로, 로컬 백엔드가 켜져 있어도 요청이 전달되지 않습니다.
   await page.route((url) => url.pathname.startsWith('/api/'), (route) => {
     const request = route.request();
