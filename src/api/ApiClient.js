@@ -124,12 +124,15 @@ export class ApiClient {
   getTeamPlayers = (teamId) => this.client.get(`/teams/${teamId}/players`);
   createPlayer = (teamId, playerData) => this.client.post(`/teams/${teamId}/players`, playerData);
   updatePlayer = (teamId, playerId, playerData) => this.client.put(`/teams/${teamId}/players/${playerId}`, playerData);
-  deletePlayer = (teamId, playerId) => this.client.delete(`/teams/${teamId}/players/${playerId}`);
+  // 한 명이라도 삭제할 수 없으면 서버는 아무도 삭제하지 않고 400으로 응답합니다.
+  deletePlayers = (teamId, playerIds) =>
+    this.client.delete(`/teams/${teamId}/players`, { params: { ids: playerIds.join(',') } });
 
   // 포메이션 관리 API
   saveTeamFormation = (formationData) => this.client.post(`/formation`, formationData);
   updateFormation = (formationId, formationData) => this.client.put(`/formation/${formationId}`, formationData);
-  deleteFormation = (formationId) => this.client.delete(`/formation/${formationId}`);
+  // 하나라도 삭제할 수 없으면 서버는 아무것도 삭제하지 않고 400으로 응답합니다.
+  deleteFormations = (formationIds) => this.client.delete(`/formation`, { params: { ids: formationIds.join(',') } });
   getFormationList = (teamId) => this.client.get(`/formation`, { params: { teamId, sort: 'createdAt' } });
   getFormationDetail = (formationId) => this.client.get(`/formation/${formationId}`);
 

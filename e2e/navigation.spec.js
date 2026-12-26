@@ -198,13 +198,15 @@ test.describe('라인업 선택 삭제', () => {
     await button(page, '2개 삭제').click();
     await expect(page.getByText('선택한 라인업 2개를 정말로 삭제하시겠습니까?')).toBeVisible();
     expect(deletes()).toEqual([]);
+    const request = page.waitForRequest((r) => r.method() === 'DELETE');
     await button(page, '삭제').click();
+    expect(new URL((await request).url()).searchParams.get('ids')).toBe('11,13');
 
     await expect(page.getByText('라인업 2개를 삭제했습니다.')).toBeVisible();
     await expect(page.getByRole('heading', { name: '라인업 1' })).toBeVisible();
     await expect(page.getByRole('link', { name: /둘째/ })).toBeVisible();
     await expect(button(page, '선택')).toBeVisible();
-    expect(deletes()).toEqual(['DELETE /api/formation/11', 'DELETE /api/formation/13']);
+    expect(deletes()).toEqual(['DELETE /api/formation']);
   });
 
   test('취소하면 체크가 모두 풀리고 아무것도 지우지 않는다', async ({ page }) => {
@@ -238,17 +240,21 @@ test.describe('라인업 선택 삭제', () => {
     await expect(button(page, '모두 선택')).toBeVisible();
   });
 
-  test('일부만 실패하면 실패한 라인업이 체크된 채로 남는다', async ({ page }) => {
-    await page.route('**/api/formation/12', (route) => route.fulfill({ status: 500, json: {} }));
+  test('실패하면 이유를 알리고, 남아 있는 라인업은 체크된 채로 둔다', async ({ page }) => {
     await page.getByText('첫째', { exact: true }).click();
     await page.getByText('둘째', { exact: true }).click();
+
+    // 그사이 다른 기기에서 '첫째'를 지웠습니다.
+    await page.evaluate(() => fetch('/api/formation?ids=11', { method: 'DELETE' }));
     await button(page, '2개 삭제').click();
     await button(page, '삭제').click();
-
-    await expect(page.getByText('라인업 1개를 삭제하지 못했습니다.')).toBeVisible();
+    await expect(page.getByText(/삭제할 권한이 없는 포메이션이 있습니다: \[11\]/)).toBeVisible();
     await expect(page.getByRole('checkbox')).toHaveCount(2);
     await expect(checkbox(page, '둘째')).toBeChecked();
-    await expect(button(page, '1개 삭제')).toBeEnabled();
+
+    await button(page, '1개 삭제').click();
+    await button(page, '삭제').click();
+    await expect(page.getByRole('heading', { name: '라인업 1' })).toBeVisible();
   });
 
   test('모두 지우면 빈 안내와 새 라인업 버튼이 나온다', async ({ page }) => {
@@ -263,7 +269,7 @@ test.describe('라인업 선택 삭제', () => {
 
 test.describe('라인업 불러오기 실패', () => {
   const failList = (page) =>
-    page.route('**/api/formation?*', (route) => route.fulfill({ status: 500, json: {} }));
+    page.route('**/api/formation?teamId=*', (route) => route.fulfill({ status: 500, json: {} }));
 
   test('안내와 다시 시도만 보여주고, 다시 시도하면 목록이 나온다', async ({ page }) => {
     await failList(page);
@@ -278,7 +284,7 @@ test.describe('라인업 불러오기 실패', () => {
     await button(page, '다시 시도').click();
     await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
 
-    await page.unroute('**/api/formation?*');
+    await page.unroute('**/api/formation?teamId=*');
     await button(page, '다시 시도').click();
     await expect(page.getByText('저장된 전술')).toBeVisible();
     await expect(page.getByText('정보를 불러오지 못했어요')).toBeHidden();
@@ -296,7 +302,7 @@ test.describe('라인업 불러오기 실패', () => {
     await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
     await expect(page.getByText('저장된 전술')).toBeVisible();
 
-    await page.unroute('**/api/formation?*');
+    await page.unroute('**/api/formation?teamId=*');
     await button(page, '다시 시도').click();
     await expect(page.getByText('첫 라인업을 만들어 보세요')).toBeVisible();
   });

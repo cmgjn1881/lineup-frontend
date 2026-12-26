@@ -83,6 +83,18 @@ export const mockNotices = async (page, value = JSON.stringify(NOTICES)) => {
   );
 };
 
+// 일괄 삭제(?ids=1,2): 하나라도 없으면 아무것도 삭제하지 않습니다.
+const deleteByIds = (query, existingIds, label, remove) => {
+  const ids = (query.get('ids') ?? '').split(',').filter(Boolean).map(Number);
+  const missing = ids.filter((id) => !existingIds.includes(id));
+  if (ids.length === 0) return { status: 400, json: { message: '삭제할 ID를 하나 이상 보내 주세요.' } };
+  if (missing.length > 0) {
+    return { status: 400, json: { message: `존재하지 않거나 삭제할 권한이 없는 ${label}이 있습니다: [${missing.join(', ')}]` } };
+  }
+  remove(ids);
+  return { status: 204 };
+};
+
 // 모든 API 요청을 가짜 응답으로 대체하고, 요청 기록('GET /api/teams' 형태)을 반환합니다.
 // 응답 형식은 백엔드(lineup-maker-api)의 Controller와 Response DTO에 맞춥니다. 백엔드가 바뀌면 함께 수정하세요.
 export const mockApi = async (page, { teamsFail = false, teams: initialTeams = TEAMS, formations: initialFormations = [SAVED_FORMATION], players: initialPlayers = PLAYERS } = {}) => {
@@ -106,7 +118,7 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
     ['GET', /^\/api\/teams\/(\d+)\/players$/, () => ({ json: players })],
     // 요청은 backNumber, 응답은 number를 사용합니다.
     ['POST', /^\/api\/teams\/(\d+)\/players$/, ([teamId], { name, position, backNumber }) => {
-      const player = { playerId: nextId++, teamId, name, position, number: backNumber };
+      const player = { playerId: nextId++, teamId, name, position, number: backNumber, guest: false };
       players = [...players, player];
       return { status: 201, json: player };
     }],
@@ -114,10 +126,10 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
       players = players.map((p) => (p.playerId === playerId ? { ...p, name, position, number: backNumber } : p));
       return { json: players.find((p) => p.playerId === playerId) };
     }],
-    ['DELETE', /^\/api\/teams\/(\d+)\/players\/(\d+)$/, ([, playerId]) => {
-      players = players.filter((p) => p.playerId !== playerId);
-      return { status: 204 };
-    }],
+    ['DELETE', /^\/api\/teams\/(\d+)\/players$/, (_, __, query) =>
+      deleteByIds(query, players.map((p) => p.playerId), '선수', (ids) => {
+        players = players.filter((p) => !ids.includes(p.playerId));
+      })],
     ['GET', /^\/api\/formation$/, (_, __, query) => ({
       json: formations.filter((f) => String(f.teamId) === query.get('teamId')).map(toListItem),
     })],
@@ -137,10 +149,10 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
       );
       return { json: id };
     }],
-    ['DELETE', /^\/api\/formation\/(\d+)$/, ([id]) => {
-      formations = formations.filter((f) => f.formationId !== id);
-      return { status: 204 };
-    }],
+    ['DELETE', /^\/api\/formation$/, (_, __, query) =>
+      deleteByIds(query, formations.map((f) => f.formationId), '포메이션', (ids) => {
+        formations = formations.filter((f) => !ids.includes(f.formationId));
+      })],
   ];
 
   // 테스트 서버 밖으로 나가는 요청은 모두 막습니다.

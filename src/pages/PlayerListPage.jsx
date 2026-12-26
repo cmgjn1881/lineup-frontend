@@ -4,11 +4,13 @@ import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import { CircleX, Edit, Search } from 'lucide-react';
+import { Check, Search } from 'lucide-react';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import EmptyState from '../components/EmptyState';
-import PlayerFormModal from '../components/PlayerFormModal';
+import PlayerMenu from '../components/PlayerMenu';
+import PlayerSheet from '../components/PlayerSheet';
 import Button from '../components/common/Button';
+import PositionTag from '../components/common/PositionTag';
 import Skeleton from '../components/common/Skeleton';
 import TextInput from '../components/common/TextInput';
 import Shirt from '../components/Shirt';
@@ -28,6 +30,46 @@ const getGroupKey = ({ position }) => {
   return PLAYER_GROUPS.some(({ key }) => key === group) ? group : 'ETC';
 };
 
+const formatNames = (players) => {
+  const names = players.slice(0, 3).map(({ name }) => name).join(', ');
+  return players.length > 3 ? `${names} 외 ${players.length - 3}명` : names;
+};
+
+const HeaderButton = (props) => (
+  <button type="button" {...props} className="h-11 px-3 text-body font-semibold text-accent-text disabled:opacity-40" />
+);
+
+const PlayerInfo = ({ player, isGoalkeeper }) => (
+  <>
+    <Shirt number={player.backNumber ?? undefined} isGoalkeeper={isGoalkeeper} className="w-9 h-9" />
+    <span className="grow min-w-0 text-body font-semibold text-ink truncate">{player.name}</span>
+    <PositionTag position={player.position} />
+  </>
+);
+
+// 삭제할 선수를 고르는 중에는 어디를 눌러도 체크됩니다.
+const SelectablePlayer = ({ player, isGoalkeeper, isSelected, disabled, onToggle }) => (
+  <label className="py-2.75 flex items-center gap-3 cursor-pointer select-none">
+    <input
+      type="checkbox"
+      checked={isSelected}
+      disabled={disabled}
+      onChange={() => onToggle(player.playerId)}
+      aria-label={`${player.name} 선택`}
+      className="peer sr-only"
+    />
+    <PlayerInfo player={player} isGoalkeeper={isGoalkeeper} />
+    <span
+      aria-hidden="true"
+      className={`ml-1 size-6 shrink-0 grid place-items-center rounded-small border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-text ${
+        isSelected ? 'border-accent bg-accent text-white' : 'border-ink-3'
+      }`}
+    >
+      {isSelected && <Check className="w-4 h-4" strokeWidth={3} />}
+    </span>
+  </label>
+);
+
 const PlayerListPage = ({ teamId }) => {
   const api = useApiClient();
   const { setActions, setTitle } = useHeaderActions();
@@ -40,16 +82,16 @@ const PlayerListPage = ({ teamId }) => {
 
   // 🔑 [핵심 상태] 등록/수정/삭제 공통 상태
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  // 🔑 폼 모달의 열림/닫힘 상태
-  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  // 🔑 추가·수정 시트의 열림/닫힘 상태
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState(null); // 수정 중인 선수 ID
 
-  // 💡 [추가] 삭제 확인 다이얼로그 상태
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const [playerToDelete, setPlayerToDelete] = useState(null); // { id, name }
+  const [playersToDelete, setPlayersToDelete] = useState([]); // 삭제할지 확인 중인 선수
+  const [isSelecting, setIsSelecting] = useState(false); // 삭제할 선수를 고르는 중
+  const [selectedIds, setSelectedIds] = useState([]);
 
   // 💡 팀 목록 조회 로직 (유지)
   const fetchPlayers = useCallback(async () => {
@@ -79,7 +121,7 @@ const PlayerListPage = ({ teamId }) => {
     const playerPayload = {
       name: formData.name,
       position: formData.position.toUpperCase(),
-      backNumber: parseInt(formData.backNumber),
+      backNumber: formData.backNumber,
     };
 
     // 💡 [수정] editingPlayer 객체의 'id' 대신 'playerId'를 사용합니다.
@@ -108,52 +150,50 @@ const PlayerListPage = ({ teamId }) => {
     }
   };
 
-  const handleDeleteClick = (playerId, playerName) => {
-    setPlayerToDelete({ id: playerId, name: playerName });
-    setIsConfirmOpen(true);
-  };
-
-  // 💡 [추가] 삭제 로직
   const handleConfirmDelete = async () => {
-    if (!playerToDelete) return;
-
-    const { id, name } = playerToDelete;
-
-    setError('');
-    setIsDeleting(id);
-    setIsConfirmOpen(false);
+    const targets = playersToDelete;
+    setPlayersToDelete([]);
+    setIsDeleting(true);
 
     try {
-      // 🔑 삭제 API 호출
-      await api.deletePlayer(teamId, id);
-      toast.success(`${name} 선수가 성공적으로 삭제되었습니다.`);
-
-      fetchPlayers();
+      await api.deletePlayers(teamId, targets.map(({ playerId }) => playerId));
+      toast.success(
+        targets.length === 1 ? `${targets[0].name} 선수를 삭제했습니다.` : `선수 ${targets.length}명을 삭제했습니다.`
+      );
+      stopSelecting();
     } catch (err) {
-      const errorMessage = err.response?.data?.message || '선수 삭제에 실패했습니다. (권한 확인)';
-      toast.error(errorMessage);
-    } finally {
-      setIsDeleting(null);
+      toast.error(err.response?.data?.message || '선수 삭제에 실패했습니다. (권한 확인)');
     }
+    // 다른 기기에서 이미 지운 선수 때문에 실패했을 수도 있으므로 항상 다시 불러옵니다.
+    await fetchPlayers();
+    setIsDeleting(false);
   };
+
+  const stopSelecting = () => {
+    setIsSelecting(false);
+    setSelectedIds([]);
+  };
+
+  const togglePlayer = (playerId) =>
+    setSelectedIds((prev) => (prev.includes(playerId) ? prev.filter((id) => id !== playerId) : [...prev, playerId]));
 
   // 수정 버튼 클릭 시
   const handleEditClick = (player) => {
     setEditingPlayer(player); // 수정 모드 + 선수 정보 전달
     setFormError('');
-    setIsFormModalOpen(true);
+    setIsSheetOpen(true);
   };
 
   // 등록 버튼 클릭 시
   const handleCreateClick = () => {
     setEditingPlayer(null); // 등록 모드
     setFormError('');
-    setIsFormModalOpen(true);
+    setIsSheetOpen(true);
   };
 
   // 폼 닫기 공통 함수 (등록/수정 취소 시 호출)
   const handleFormCancel = () => {
-    setIsFormModalOpen(false);
+    setIsSheetOpen(false);
     setEditingPlayer(null);
     setFormError('');
   };
@@ -171,17 +211,19 @@ const PlayerListPage = ({ teamId }) => {
   useEffect(() => {
     setTitle('선수 관리');
     setActions(
-      isEmpty ? null : (
-        <button type="button" onClick={handleCreateClick} className="h-11 px-3 text-body font-semibold text-accent-text">
-          추가
-        </button>
+      isEmpty ? null : isSelecting ? (
+        <HeaderButton onClick={stopSelecting} disabled={isDeleting}>
+          취소
+        </HeaderButton>
+      ) : (
+        <HeaderButton onClick={handleCreateClick}>추가</HeaderButton>
       )
     );
     return () => {
       setTitle(null);
       setActions(null);
     };
-  }, [setTitle, setActions, isEmpty]);
+  }, [setTitle, setActions, isEmpty, isSelecting, isDeleting]);
 
   const isFirstLoading = loading && players.length === 0;
 
@@ -197,15 +239,23 @@ const PlayerListPage = ({ teamId }) => {
     }))
     .filter((group) => group.players.length > 0);
 
+  // 검색이나 필터를 바꿔도 고른 선수는 유지하고, '모두 선택'은 지금 보이는 선수에게만 적용합니다.
+  const selectedPlayers = players.filter(({ playerId }) => selectedIds.includes(playerId));
+  const visibleIds = visibleGroups.flatMap((group) => group.players.map(({ playerId }) => playerId));
+  const isAllSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+
+  const toggleAll = () =>
+    setSelectedIds((prev) => [...prev.filter((id) => !visibleIds.includes(id)), ...(isAllSelected ? [] : visibleIds)]);
+
   return (
-    <div className="pb-6">
+    <div className={isSelecting ? 'pb-24' : 'pb-6'}>
       <LoadingOverlay
         isActive={isSubmitting}
         mainText={editingPlayer?.playerId ? '선수 정보 수정 중...' : '새 선수 등록 중...'}
         subText="잠시만 기다려주세요."
       />
       <LoadingOverlay
-        isActive={!!isDeleting}
+        isActive={isDeleting}
         mainText="선수 삭제 중..."
         subText="선택하신 선수를 팀에서 제외하고 있습니다."
       />
@@ -223,26 +273,38 @@ const PlayerListPage = ({ teamId }) => {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="mt-1.5 px-4.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-          {[{ key: 'ALL', label: '전체', players }, ...groups.filter((g) => g.key !== 'ETC' || g.players.length > 0)].map(
-            ({ key, label, players: groupPlayers }) => (
-              // 보이는 칩보다 위아래로 넓게 눌리도록 버튼 높이를 44px로 둡니다.
-              <button
-                key={key}
-                type="button"
-                onClick={() => setFilter(key)}
-                aria-pressed={filter === key}
-                className="h-11 flex items-center shrink-0"
-              >
-                <span
-                  className={`h-7.5 px-3 rounded-full flex items-center text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${
-                    filter === key ? 'bg-white text-black' : 'bg-surface-2 text-ink-2'
-                  }`}
+        <div className="mt-1.5 flex">
+          <div className="grow min-w-0 pl-4.5 pr-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+            {[{ key: 'ALL', label: '전체', players }, ...groups.filter((g) => g.key !== 'ETC' || g.players.length > 0)].map(
+              ({ key, label, players: groupPlayers }) => (
+                // 보이는 칩보다 위아래로 넓게 눌리도록 버튼 높이를 44px로 둡니다.
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setFilter(key)}
+                  aria-pressed={filter === key}
+                  className="h-11 flex items-center shrink-0"
                 >
-                  {key === 'ALL' || key === 'ETC' ? label : key} {groupPlayers.length}
-                </span>
-              </button>
-            )
+                  <span
+                    className={`h-7.5 px-3 rounded-full flex items-center text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${
+                      filter === key ? 'bg-white text-black' : 'bg-surface-2 text-ink-2'
+                    }`}
+                  >
+                    {key === 'ALL' || key === 'ETC' ? label : key} {groupPlayers.length}
+                  </span>
+                </button>
+              )
+            )}
+          </div>
+          {players.length > 0 && (
+            <button
+              type="button"
+              onClick={isSelecting ? toggleAll : () => setIsSelecting(true)}
+              disabled={isDeleting || visibleIds.length === 0}
+              className="shrink-0 h-11 pl-2 pr-4.5 text-sm font-semibold text-ink-2 hover:text-ink disabled:opacity-40"
+            >
+              {!isSelecting ? '선택' : isAllSelected ? '모두 해제' : '모두 선택'}
+            </button>
           )}
         </div>
       </div>
@@ -280,54 +342,74 @@ const PlayerListPage = ({ teamId }) => {
             <h2 className="pt-1 text-[13px] font-semibold text-ink-3">
               {label} {groupPlayers.length}
             </h2>
-            {groupPlayers.map((player) => (
-              <div key={player.playerId} className="py-1.5 flex items-center gap-3">
-                <Shirt number={player.backNumber} isGoalkeeper={key === 'GK'} className="w-9 h-9" />
-                <div className="grow min-w-0">
-                  <p className="text-body font-semibold text-ink truncate">{player.name}</p>
-                  <p className="text-label text-ink-3">등번호 {player.backNumber}</p>
-                </div>
-                <div className="flex shrink-0 -mr-3">
+            {groupPlayers.map((player) =>
+              isSelecting ? (
+                <SelectablePlayer
+                  key={player.playerId}
+                  player={player}
+                  isGoalkeeper={key === 'GK'}
+                  isSelected={selectedIds.includes(player.playerId)}
+                  disabled={isDeleting}
+                  onToggle={togglePlayer}
+                />
+              ) : (
+                <div key={player.playerId} className="flex items-center">
+                  {/* 점 세 개 버튼을 뺀 영역을 누르면 바로 수정합니다. */}
                   <button
+                    type="button"
                     onClick={() => handleEditClick(player)}
-                    className="w-11 h-11 grid place-items-center rounded-full text-ink-3 hover:text-ink transition duration-150"
                     aria-label={`${player.name} 수정`}
+                    className="grow min-w-0 py-2.75 flex items-center gap-3 text-left transition duration-150 active:opacity-70"
                   >
-                    <Edit className="w-4.5 h-4.5" />
+                    <PlayerInfo player={player} isGoalkeeper={key === 'GK'} />
                   </button>
-                  <button
-                    onClick={() => handleDeleteClick(player.playerId, player.name)}
-                    className="w-11 h-11 grid place-items-center rounded-full text-ink-3 hover:text-danger transition duration-150"
-                    aria-label={`${player.name} 삭제`}
-                    disabled={!!isDeleting}
-                  >
-                    <CircleX className="w-4.5 h-4.5" />
-                  </button>
+                  <div className="-mr-3">
+                    <PlayerMenu
+                      playerName={player.name}
+                      onEdit={() => handleEditClick(player)}
+                      onDelete={() => setPlayersToDelete([player])}
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            )}
           </section>
         ))
       )}
       {/* 열 때마다 새로 마운트하여 이전 입력값이 남지 않도록 합니다. */}
-      {isFormModalOpen && (
-        <PlayerFormModal
-          isOpen={isFormModalOpen}
+      {isSheetOpen && (
+        <PlayerSheet
+          player={editingPlayer}
           onClose={handleFormCancel}
           onSubmit={handleFormSubmit}
-          initialData={editingPlayer}
           isSubmitting={isSubmitting}
           error={formError}
         />
       )}
 
-      {/* 삭제 확인 다이얼로그 렌더링 */}
+      {isSelecting && (
+        <div className="fixed inset-x-0 bottom-5 z-10 md:max-w-md md:mx-auto px-4.5 pointer-events-none">
+          <Button
+            variant="danger"
+            onClick={() => setPlayersToDelete(selectedPlayers)}
+            disabled={selectedPlayers.length === 0 || isDeleting}
+            className="w-full pointer-events-auto shadow-[0_6px_20px_rgba(0,0,0,0.5)] disabled:opacity-100 disabled:bg-surface-3 disabled:text-ink-3"
+          >
+            {isDeleting
+              ? '삭제 중...'
+              : selectedPlayers.length > 0
+                ? `${selectedPlayers.length}명 삭제`
+                : '삭제할 선수를 선택하세요'}
+          </Button>
+        </div>
+      )}
+
       <ConfirmDialog
-        isOpen={isConfirmOpen}
-        onClose={() => setIsConfirmOpen(false)}
+        isOpen={playersToDelete.length > 0}
+        onClose={() => setPlayersToDelete([])}
         onConfirm={handleConfirmDelete}
-        title="선수 삭제"
-        message={`정말로 '${playerToDelete?.name}' 선수를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`}
+        title={playersToDelete.length > 1 ? `선수 ${playersToDelete.length}명 삭제` : '선수 삭제'}
+        message={`${formatNames(playersToDelete)} 선수를 삭제할까요?\n저장된 라인업에서도 함께 빠지고, 되돌릴 수 없습니다.`}
         confirmText="삭제"
       />
     </div>
