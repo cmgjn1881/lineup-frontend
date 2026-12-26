@@ -77,6 +77,43 @@ test.describe('홈', () => {
     await failed;
     await expect(page.getByRole('link', { name: /다른팀/ })).toBeVisible();
     await expect(page.getByText('다가오는 경기가 없어요')).toBeHidden();
+    await expect(page.getByLabel('다가오는 경기를 불러오지 못함')).toBeVisible();
+  });
+
+  test('모든 팀의 라인업을 받을 때까지 경기 자리를 비워 두고, 다시 불러올 때는 덮지 않는다', async ({ page }) => {
+    const loading = page.getByLabel('다가오는 경기 로딩 중');
+    const waiting = {};
+    await page.route(/\/api\/(teams|formation)\?/, async (route) => {
+      const url = new URL(route.request().url());
+      await new Promise((resolve) => (waiting[url.searchParams.get('teamId') ?? 'teams'] = resolve));
+      return route.fallback();
+    });
+    const respond = async (key) => {
+      await expect.poll(() => !!waiting[key]).toBe(true);
+      waiting[key]();
+      delete waiting[key];
+    };
+
+    await page.goto('/#/teams');
+    await expect(loading).toBeVisible();
+    await respond('teams');
+    await expect(page.getByRole('link', { name: /다른팀/ })).toBeVisible();
+    await expect(loading).toBeVisible();
+
+    // 경기가 있는 팀이 먼저 와도 나머지 팀을 기다립니다.
+    await respond('1');
+    await expect(loading).toBeVisible();
+    await respond('2');
+    await expect(page.getByText('D-1', { exact: true })).toBeVisible();
+    await expect(loading).toBeHidden();
+
+    await button(page, '편집').click();
+    await button(page, '팀 다른팀 삭제').click();
+    await button(page, '삭제').click();
+    await respond('teams');
+    await expect(page.getByRole('link', { name: /다른팀/ })).toBeHidden();
+    await expect(page.getByText('D-1', { exact: true })).toBeVisible();
+    await expect(loading).toBeHidden();
   });
 });
 

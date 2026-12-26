@@ -6,13 +6,14 @@ import { CircleX, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import Skeleton from '../components/common/Skeleton';
+import { ShimmerBox, ShimmerLine } from '../components/common/Shimmer';
 import Button from '../components/common/Button';
 import EmptyState from '../components/EmptyState';
 import NoMatchCard from '../components/NoMatchCard';
 import TeamBadge from '../components/TeamBadge';
 import TeamNameModal from '../components/TeamNameModal';
 import UpcomingMatchCard from '../components/UpcomingMatchCard';
+import UpcomingMatchSkeleton from '../components/UpcomingMatchSkeleton';
 import { findLatestFormation, findUpcomingMatch } from '../utils/matchInfo';
 
 const MAX_TEAMS = 2; // 서버의 사용자당 팀 개수 제한과 같아야 합니다.
@@ -20,7 +21,7 @@ const MAX_TEAMS = 2; // 서버의 사용자당 팀 개수 제한과 같아야 �
 const HomePage = () => {
   const api = useApiClient();
   const [teams, setTeams] = useState(null); // 불러오기 전에는 null
-  const [formationsByTeam, setFormationsByTeam] = useState({});
+  const [formationsByTeam, setFormationsByTeam] = useState(null); // { [teamId]: 라인업 목록, 실패하면 null }
   const [error, setError] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -44,19 +45,27 @@ const HomePage = () => {
   }, [fetchTeams]);
 
   // 다가오는 경기와 라인업 개수를 보여주기 위해 팀별 포메이션을 불러옵니다.
-  // 팀 목록이 먼저이므로, 실패하면 이 정보만 빼고 보여줍니다.
+  // 카드가 중간에 바뀌지 않도록 모든 팀의 응답을 받은 뒤 한 번에 반영합니다.
   useEffect(() => {
-    if (!teams) return;
+    if (!teams?.length) return;
 
     let ignore = false;
-    teams.forEach(async ({ teamId }) => {
-      try {
-        const res = await api.getFormationList(teamId);
-        if (!ignore) setFormationsByTeam((prev) => ({ ...prev, [teamId]: res.data }));
-      } catch (err) {
-        console.error('포메이션 목록 조회 실패:', err);
-      }
-    });
+    const fetchFormations = async () => {
+      const results = await Promise.allSettled(teams.map(({ teamId }) => api.getFormationList(teamId)));
+      if (ignore) return;
+
+      setFormationsByTeam((prev) =>
+        Object.fromEntries(
+          results.map(({ value, reason }, index) => {
+            const { teamId } = teams[index];
+            if (reason) console.error('포메이션 목록 조회 실패:', reason);
+            return [teamId, value?.data ?? prev?.[teamId] ?? null];
+          })
+        )
+      );
+    };
+    fetchFormations();
+
     return () => {
       ignore = true;
     };
@@ -90,14 +99,17 @@ const HomePage = () => {
 
   const canAddTeam = teams !== null && teams.length < MAX_TEAMS;
   const hasNoTeam = teams?.length === 0 && !error;
-  const upcoming = findUpcomingMatch(teams ?? [], formationsByTeam);
-  const latest = findLatestFormation(teams ?? [], formationsByTeam);
-  // 모든 팀의 라인업을 불러온 뒤에만 경기가 없다고 안내합니다.
-  const hasNoMatch = !upcoming && teams?.length > 0 && teams.every(({ teamId }) => formationsByTeam[teamId]);
+  const isMatchLoading = teams === null || (teams.length > 0 && formationsByTeam === null);
+  const upcoming = findUpcomingMatch(teams ?? [], formationsByTeam ?? {});
+  const latest = findLatestFormation(teams ?? [], formationsByTeam ?? {});
+  // 불러오지 못한 팀이 있으면 경기가 없다고 단정하지 않습니다.
+  const isMatchFailed = !upcoming && !!teams?.some(({ teamId }) => formationsByTeam?.[teamId] === null);
 
   return (
     <div className="px-4.5 pb-6">
-      {(upcoming || hasNoMatch) && (
+      {isMatchLoading || isMatchFailed ? (
+        <UpcomingMatchSkeleton isStill={isMatchFailed} />
+      ) : teams.length > 0 && (
         <section>
           <h2 className="mt-3 mb-3 text-title font-bold text-ink">다가오는 경기</h2>
           {upcoming ? (
@@ -136,10 +148,10 @@ const HomePage = () => {
           {teams === null ? (
             [1, 2].map((key) => (
               <div key={key} className="py-3 flex items-center gap-3">
-                <Skeleton className="w-11 h-11 rounded-control" />
-                <div className="space-y-2">
-                  <Skeleton className="w-28 h-3 rounded-tag" />
-                  <Skeleton className="w-20 h-2.5 rounded-tag" />
+                <ShimmerBox className="w-11 h-11 rounded-control" />
+                <div className="grow">
+                  <ShimmerLine className="h-5" barClassName="w-[45%] h-3" />
+                  <ShimmerLine className="mt-0.5 h-4.25" barClassName="w-[30%] h-2.5" />
                 </div>
               </div>
             ))
@@ -155,7 +167,7 @@ const HomePage = () => {
                   <div className="min-w-0">
                     <p className="text-body font-semibold text-ink truncate">{team.name}</p>
                     <p className="mt-0.5 text-label text-ink-3">
-                      {formationsByTeam[team.teamId] && `라인업 ${formationsByTeam[team.teamId].length} · `}
+                      {formationsByTeam?.[team.teamId] && `라인업 ${formationsByTeam[team.teamId].length} · `}
                       {team.createdAt.substring(0, 10).replaceAll('-', '.')} 생성
                     </p>
                   </div>
