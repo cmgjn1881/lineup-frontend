@@ -228,7 +228,80 @@ test.describe('선수 관리', () => {
 
     await expect(button(page, '전체 10')).toBeVisible();
     await expect(button(page, '선수3 수정')).toBeHidden();
-    expect(calls).toContain('DELETE /api/teams/1/players/3');
+    expect(calls).toContain('DELETE /api/teams/1/players');
+  });
+
+  test.describe('여러 명 삭제', () => {
+    const checkbox = (page, name) => page.getByRole('checkbox', { name: `${name} 선택`, exact: true });
+    const checked = (page) => page.getByRole('checkbox', { checked: true });
+    const row = (page, name) => page.getByText(name, { exact: true });
+    const confirm = (page, name) => page.getByRole('dialog').getByRole('button', { name });
+    const deletes = () => calls.filter((call) => call.startsWith('DELETE'));
+
+    test.beforeEach(({ page }) => button(page, '선택').click());
+
+    test('고른 선수를 확인을 거쳐 한 번의 요청으로 삭제한다', async ({ page }) => {
+      await expect(button(page, '삭제할 선수를 선택하세요')).toBeDisabled();
+      await expect(button(page, '선수3 더보기')).toBeHidden();
+      for (const name of ['선수2', '선수3', '선수4', '선수5', '선수6']) await row(page, name).click();
+      await row(page, '선수6').click();
+      await expect(checkbox(page, '선수6')).not.toBeChecked();
+      await expect(page.getByRole('dialog')).toHaveCount(0); // 고르는 중에는 수정 시트가 열리지 않습니다.
+
+      await button(page, '4명 삭제').click();
+      await expect(page.getByRole('dialog')).toContainText('선수2, 선수3, 선수4 외 1명 선수를 삭제할까요?');
+      expect(deletes()).toEqual([]);
+      const request = page.waitForRequest((r) => r.method() === 'DELETE');
+      await confirm(page, '삭제').click();
+      expect(new URL((await request).url()).searchParams.get('ids')).toBe('2,3,4,5');
+
+      await expect(page.getByText('선수 4명을 삭제했습니다.')).toBeVisible();
+      await expect(button(page, '전체 7')).toBeVisible();
+      await expect(page.getByRole('checkbox')).toHaveCount(0);
+      await expect(button(page, '추가')).toBeVisible();
+      expect(deletes()).toHaveLength(1);
+    });
+
+    test('모두 선택은 보이는 선수에게만 적용되고, 필터를 바꿔도 고른 선수는 남는다', async ({ page }) => {
+      await row(page, '선수2').click();
+      await button(page, 'GK 1').click();
+      await expect(checked(page)).toHaveCount(0);
+      await button(page, '모두 선택').click();
+      await expect(button(page, '2명 삭제')).toBeVisible();
+      await button(page, '모두 해제').click();
+      await expect(button(page, '1명 삭제')).toBeVisible();
+
+      await button(page, '전체 11').click();
+      await expect(checked(page)).toHaveCount(1);
+      await button(page, '모두 선택').click();
+      await expect(checked(page)).toHaveCount(11);
+
+      await button(page, '취소').click();
+      await button(page, '선택').click();
+      await expect(checked(page)).toHaveCount(0);
+      expect(deletes()).toEqual([]);
+    });
+
+    test('모두 삭제하면 선수가 없을 때의 안내가 나온다', async ({ page }) => {
+      await button(page, '모두 선택').click();
+      await button(page, '11명 삭제').click();
+      await confirm(page, '삭제').click();
+      await expect(page.getByText('선수를 등록해 주세요')).toBeVisible();
+      await expect(button(page, '선택')).toBeHidden();
+      await expect(button(page, '삭제할 선수를 선택하세요')).toBeHidden();
+    });
+
+    test('실패하면 이유를 알리고 고른 선수를 그대로 둔다', async ({ page }) => {
+      const message = '존재하지 않거나 삭제할 권한이 없는 선수가 있습니다: [3]';
+      await page.route('**/api/teams/1/players?*', (route) => route.fulfill({ status: 400, json: { status: 400, message } }));
+      await row(page, '선수2').click();
+      await row(page, '선수3').click();
+      await button(page, '2명 삭제').click();
+      await confirm(page, '삭제').click();
+      await expect(page.getByText(message)).toBeVisible();
+      await expect(button(page, '전체 11')).toBeVisible();
+      await expect(button(page, '2명 삭제')).toBeEnabled();
+    });
   });
 
   test('선수가 없으면 안내와 추가 버튼을 보여주고, 마지막 선수를 지우면 다시 나온다', async ({ page }) => {

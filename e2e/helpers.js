@@ -114,8 +114,15 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
       players = players.map((p) => (p.playerId === playerId ? { ...p, name, position, number: backNumber } : p));
       return { json: players.find((p) => p.playerId === playerId) };
     }],
-    ['DELETE', /^\/api\/teams\/(\d+)\/players\/(\d+)$/, ([, playerId]) => {
-      players = players.filter((p) => p.playerId !== playerId);
+    // 하나라도 없으면 아무것도 삭제하지 않습니다.
+    ['DELETE', /^\/api\/teams\/(\d+)\/players$/, (_, __, query) => {
+      const ids = (query.get('ids') ?? '').split(',').filter(Boolean).map(Number);
+      const missing = ids.filter((id) => !players.some((p) => p.playerId === id));
+      if (ids.length === 0) return { status: 400, json: { message: '삭제할 ID를 하나 이상 보내 주세요.' } };
+      if (missing.length > 0) {
+        return { status: 400, json: { message: `존재하지 않거나 삭제할 권한이 없는 선수가 있습니다: [${missing.join(', ')}]` } };
+      }
+      players = players.filter((p) => !ids.includes(p.playerId));
       return { status: 204 };
     }],
     ['GET', /^\/api\/formation$/, (_, __, query) => ({
