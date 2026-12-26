@@ -12,6 +12,7 @@ const BottomSheet = ({
   backdropLabel,
   backdropClassName = 'bg-black/60',
   className = '',
+  style,
   children,
 }) => {
   const titleId = useId();
@@ -33,6 +34,7 @@ const BottomSheet = ({
       />
       <div
         ref={sheetRef}
+        style={style}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

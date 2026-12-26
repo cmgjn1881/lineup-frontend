@@ -106,7 +106,7 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
     ['GET', /^\/api\/teams\/(\d+)\/players$/, () => ({ json: players })],
     // 요청은 backNumber, 응답은 number를 사용합니다.
     ['POST', /^\/api\/teams\/(\d+)\/players$/, ([teamId], { name, position, backNumber }) => {
-      const player = { playerId: nextId++, teamId, name, position, number: backNumber };
+      const player = { playerId: nextId++, teamId, name, position, number: backNumber, guest: false };
       players = [...players, player];
       return { status: 201, json: player };
     }],

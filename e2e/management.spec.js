@@ -87,19 +87,23 @@ test.describe('선수 관리', () => {
     await expect(button(page, '전체 11')).toBeVisible();
   });
 
-  const nameInput = (page) => page.getByPlaceholder(/선수 이름/);
-  const numberInput = (page) => page.getByPlaceholder(/등번호 \(예/);
+  const openMenu = (page, name) => button(page, `${name} 더보기`).click();
+  const submit = (page, name) => page.getByRole('dialog').getByRole('button', { name, exact: true });
+  const nameInput = (page) => page.getByRole('dialog').getByLabel('이름');
+  const numberInput = (page) => page.getByRole('dialog').getByLabel('등번호');
 
   test('선수를 등록한다', async ({ page }) => {
     await button(page, '추가').click();
     await button(page, 'FW').click();
     await nameInput(page).fill('손흥민');
     await numberInput(page).fill('77');
-    await button(page, '등록').click();
+    await submit(page, '추가').click();
 
     await expect(button(page, '전체 12')).toBeVisible();
     await expect(button(page, '손흥민 수정')).toBeVisible();
-    await expect(page.getByText('등번호 77')).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(button(page, '손흥민 수정')).toContainText('77');
+    await expect(button(page, '손흥민 수정')).toContainText('FW');
   });
 
   test('등록한 뒤 다시 열면 입력창이 비어 있다', async ({ page }) => {
@@ -107,7 +111,7 @@ test.describe('선수 관리', () => {
     await button(page, 'FW').click();
     await nameInput(page).fill('손흥민');
     await numberInput(page).fill('77');
-    await button(page, '등록').click();
+    await submit(page, '추가').click();
     await expect(button(page, '전체 12')).toBeVisible();
 
     await button(page, '추가').click();
@@ -115,14 +119,91 @@ test.describe('선수 관리', () => {
     await expect(numberInput(page)).toHaveValue('');
   });
 
-  test('포지션을 고르지 않으면 등록하지 않는다', async ({ page }) => {
+  test('등번호부터 입력하고, 모두 올바르게 채워야 추가할 수 있다', async ({ page }) => {
     await button(page, '추가').click();
+    await expect(numberInput(page)).toBeFocused();
+    await numberInput(page).pressSequentially('0a');
+    await expect(numberInput(page)).toHaveValue('0');
+    await numberInput(page).press('Enter');
+    await expect(nameInput(page)).toBeFocused();
     await nameInput(page).fill('손흥민');
-    await numberInput(page).fill('77');
-    await button(page, '등록').click();
+    await submit(page, 'FW').click();
+    await expect(submit(page, '추가')).toBeDisabled(); // 등번호는 1~99
 
-    await expect(page.getByText('모든 필드를 입력해주세요.')).toBeVisible();
+    await numberInput(page).fill('77');
+    await expect(submit(page, '추가')).toBeEnabled();
+    await nameInput(page).fill('  ');
+    await expect(submit(page, '추가')).toBeDisabled();
     expect(calls.filter((call) => call.startsWith('POST'))).toEqual([]);
+  });
+
+  test('서버가 거절하면 시트에 이유를 보여주고 입력한 내용을 남긴다', async ({ page }) => {
+    const message = '이미 사용중인 등번호입니다.';
+    await page.route('**/api/teams/1/players/3', (route) => route.fulfill({ status: 400, json: { status: 400, message } }));
+    await button(page, '선수3 수정').click();
+    await numberInput(page).fill('7');
+    await submit(page, '저장').click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(message);
+    await expect(numberInput(page)).toHaveValue('7');
+  });
+
+  test('등번호가 없는 용병은 이름과 포지션만 수정한다', async ({ page }) => {
+    await mockApi(page, { players: [{ playerId: 5, name: '용병', number: null, position: 'MF', guest: true }] });
+    await page.reload();
+    await button(page, '용병 수정').click();
+    await expect(numberInput(page)).toHaveCount(0);
+    await nameInput(page).fill('김용병');
+    const request = page.waitForRequest((r) => r.method() === 'PUT');
+    await submit(page, '저장').click();
+    expect((await request).postDataJSON()).toEqual({ name: '김용병', position: 'MF' });
+    await expect(button(page, '김용병 수정')).toBeVisible();
+  });
+
+  test('키보드가 화면을 가리면 시트가 그 위로 올라간다', async ({ page }) => {
+    await button(page, '추가').click();
+    const { height } = page.viewportSize();
+    const bottomOf = async () => {
+      const box = await page.getByRole('dialog').boundingBox();
+      return Math.round(box.y + box.height);
+    };
+    await expect.poll(bottomOf).toBe(height);
+    await page.evaluate(() => {
+      const keyboard = window.innerHeight - 300;
+      Object.defineProperty(window.visualViewport, 'height', { value: keyboard, configurable: true });
+      window.visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await expect.poll(bottomOf).toBe(height - 300);
+    await expect(submit(page, '추가')).toBeInViewport({ ratio: 1 });
+
+    // iPhone SE의 Safari에서도 추가 버튼까지 키보드 위에 보입니다.
+    await page.setViewportSize({ width: 375, height: 553 });
+    await page.evaluate(() => {
+      Object.defineProperty(window.visualViewport, 'height', { value: window.innerHeight - 260, configurable: true });
+      window.visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await expect.poll(bottomOf).toBe(553 - 260);
+    const box = await submit(page, '추가').boundingBox();
+    expect(box.y + box.height).toBeLessThanOrEqual(553 - 260);
+  });
+
+  test('점 세 개를 누르면 메뉴가 나오고, 바깥을 누르거나 Esc로 닫는다', async ({ page }) => {
+    const edit = button(page, '수정');
+    await openMenu(page, '선수3');
+    await expect(edit).toBeInViewport({ ratio: 1 });
+    await expect(button(page, '삭제')).toBeInViewport({ ratio: 1 });
+    await page.mouse.click(100, 400);
+    await expect(edit).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // 화면 맨 아래 선수의 메뉴도 잘리지 않습니다.
+    await openMenu(page, '선수11');
+    await expect(button(page, '삭제')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(edit).toBeHidden();
+
+    await openMenu(page, '선수3');
+    await edit.click();
+    await expect(nameInput(page)).toHaveValue('선수3');
   });
 
   test('기존 정보를 불러와 선수를 수정한다', async ({ page }) => {
@@ -132,17 +213,18 @@ test.describe('선수 관리', () => {
 
     await nameInput(page).fill('이강인');
     await numberInput(page).fill('88');
-    await button(page, '수정').click();
+    await submit(page, '저장').click();
 
     await expect(button(page, '이강인 수정')).toBeVisible();
-    await expect(page.getByText('등번호 88')).toBeVisible();
+    await expect(button(page, '이강인 수정')).toContainText('88');
     await expect(button(page, '선수3 수정')).toBeHidden();
     expect(calls).toContain('PUT /api/teams/1/players/3');
   });
 
   test('선수를 삭제한다', async ({ page }) => {
-    await button(page, '선수3 삭제').click();
+    await openMenu(page, '선수3');
     await button(page, '삭제').click();
+    await page.getByRole('dialog').getByRole('button', { name: '삭제' }).click();
 
     await expect(button(page, '전체 10')).toBeVisible();
     await expect(button(page, '선수3 수정')).toBeHidden();
@@ -160,13 +242,14 @@ test.describe('선수 관리', () => {
     await button(page, 'FW').click();
     await nameInput(page).fill('손흥민');
     await numberInput(page).fill('77');
-    await button(page, '등록').click();
+    await submit(page, '추가').click();
     await expect(button(page, '손흥민 수정')).toBeVisible();
     await expect(page.getByText('선수를 등록해 주세요')).toBeHidden();
     await expect(button(page, '추가')).toBeVisible();
 
-    await button(page, '손흥민 삭제').click();
+    await openMenu(page, '손흥민');
     await button(page, '삭제').click();
+    await page.getByRole('dialog').getByRole('button', { name: '삭제' }).click();
     await expect(page.getByText('선수를 등록해 주세요')).toBeVisible();
     await expect(button(page, '추가')).toBeHidden();
   });

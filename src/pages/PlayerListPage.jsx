@@ -4,11 +4,13 @@ import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import { CircleX, Edit, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import EmptyState from '../components/EmptyState';
-import PlayerFormModal from '../components/PlayerFormModal';
+import PlayerMenu from '../components/PlayerMenu';
+import PlayerSheet from '../components/PlayerSheet';
 import Button from '../components/common/Button';
+import PositionTag from '../components/common/PositionTag';
 import Skeleton from '../components/common/Skeleton';
 import TextInput from '../components/common/TextInput';
 import Shirt from '../components/Shirt';
@@ -43,8 +45,8 @@ const PlayerListPage = ({ teamId }) => {
   const [isDeleting, setIsDeleting] = useState(null);
   const [formError, setFormError] = useState('');
 
-  // 🔑 폼 모달의 열림/닫힘 상태
-  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  // 🔑 추가·수정 시트의 열림/닫힘 상태
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState(null); // 수정 중인 선수 ID
 
   // 💡 [추가] 삭제 확인 다이얼로그 상태
@@ -79,7 +81,7 @@ const PlayerListPage = ({ teamId }) => {
     const playerPayload = {
       name: formData.name,
       position: formData.position.toUpperCase(),
-      backNumber: parseInt(formData.backNumber),
+      backNumber: formData.backNumber,
     };
 
     // 💡 [수정] editingPlayer 객체의 'id' 대신 'playerId'를 사용합니다.
@@ -141,19 +143,19 @@ const PlayerListPage = ({ teamId }) => {
   const handleEditClick = (player) => {
     setEditingPlayer(player); // 수정 모드 + 선수 정보 전달
     setFormError('');
-    setIsFormModalOpen(true);
+    setIsSheetOpen(true);
   };
 
   // 등록 버튼 클릭 시
   const handleCreateClick = () => {
     setEditingPlayer(null); // 등록 모드
     setFormError('');
-    setIsFormModalOpen(true);
+    setIsSheetOpen(true);
   };
 
   // 폼 닫기 공통 함수 (등록/수정 취소 시 호출)
   const handleFormCancel = () => {
-    setIsFormModalOpen(false);
+    setIsSheetOpen(false);
     setEditingPlayer(null);
     setFormError('');
   };
@@ -281,28 +283,24 @@ const PlayerListPage = ({ teamId }) => {
               {label} {groupPlayers.length}
             </h2>
             {groupPlayers.map((player) => (
-              <div key={player.playerId} className="py-1.5 flex items-center gap-3">
-                <Shirt number={player.backNumber} isGoalkeeper={key === 'GK'} className="w-9 h-9" />
-                <div className="grow min-w-0">
-                  <p className="text-body font-semibold text-ink truncate">{player.name}</p>
-                  <p className="text-label text-ink-3">등번호 {player.backNumber}</p>
-                </div>
-                <div className="flex shrink-0 -mr-3">
-                  <button
-                    onClick={() => handleEditClick(player)}
-                    className="w-11 h-11 grid place-items-center rounded-full text-ink-3 hover:text-ink transition duration-150"
-                    aria-label={`${player.name} 수정`}
-                  >
-                    <Edit className="w-4.5 h-4.5" />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteClick(player.playerId, player.name)}
-                    className="w-11 h-11 grid place-items-center rounded-full text-ink-3 hover:text-danger transition duration-150"
-                    aria-label={`${player.name} 삭제`}
-                    disabled={!!isDeleting}
-                  >
-                    <CircleX className="w-4.5 h-4.5" />
-                  </button>
+              <div key={player.playerId} className="flex items-center">
+                {/* 점 세 개 버튼을 뺀 영역을 누르면 바로 수정합니다. */}
+                <button
+                  type="button"
+                  onClick={() => handleEditClick(player)}
+                  aria-label={`${player.name} 수정`}
+                  className="grow min-w-0 py-2.75 flex items-center gap-3 text-left transition duration-150 active:opacity-70"
+                >
+                  <Shirt number={player.backNumber ?? undefined} isGoalkeeper={key === 'GK'} className="w-9 h-9" />
+                  <span className="grow min-w-0 text-body font-semibold text-ink truncate">{player.name}</span>
+                  <PositionTag position={player.position} />
+                </button>
+                <div className="-mr-3">
+                  <PlayerMenu
+                    playerName={player.name}
+                    onEdit={() => handleEditClick(player)}
+                    onDelete={() => handleDeleteClick(player.playerId, player.name)}
+                  />
                 </div>
               </div>
             ))}
@@ -310,12 +308,11 @@ const PlayerListPage = ({ teamId }) => {
         ))
       )}
       {/* 열 때마다 새로 마운트하여 이전 입력값이 남지 않도록 합니다. */}
-      {isFormModalOpen && (
-        <PlayerFormModal
-          isOpen={isFormModalOpen}
+      {isSheetOpen && (
+        <PlayerSheet
+          player={editingPlayer}
           onClose={handleFormCancel}
           onSubmit={handleFormSubmit}
-          initialData={editingPlayer}
           isSubmitting={isSubmitting}
           error={formError}
         />
