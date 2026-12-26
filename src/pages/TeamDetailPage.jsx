@@ -155,26 +155,22 @@ const TeamDetailPage = ({ team, teamId }) => {
       prev.includes(formationId) ? prev.filter((id) => id !== formationId) : [...prev, formationId]
     );
 
-  // 서버에는 한 개씩 지우는 API만 있습니다. 실패한 라인업은 선택된 채로 남겨 다시 시도할 수 있게 합니다.
   const handleConfirmDelete = async () => {
     setIsConfirmOpen(false);
     setIsDeleting(true);
 
-    const results = await Promise.allSettled(
-      selectedFormations.map(({ formationId }) => api.deleteFormation(formationId))
-    );
-    const failures = results.filter(({ status }) => status === 'rejected');
-    failures.forEach(({ reason }) => console.error('라인업 삭제 실패:', reason));
-
-    await fetchFormations();
-    setIsDeleting(false);
-    if (failures.length > 0) {
-      toast.error(`라인업 ${failures.length}개를 삭제하지 못했습니다.`);
-      return;
+    try {
+      await api.deleteFormations(selectedFormations.map(({ formationId }) => formationId));
+      await fetchFormations();
+      toast.success(`라인업 ${selectedFormations.length}개를 삭제했습니다.`);
+      setSelectedIds([]);
+      setIsSelecting(false);
+    } catch (err) {
+      console.error('라인업 삭제 실패:', err);
+      toast.error(err.response?.data?.message || '라인업을 삭제하지 못했습니다.');
+      await fetchFormations(); // 다른 기기에서 이미 지운 라인업 때문일 수 있습니다.
     }
-    toast.success(`라인업 ${results.length}개를 삭제했습니다.`);
-    setSelectedIds([]);
-    setIsSelecting(false);
+    setIsDeleting(false);
   };
 
   return (
