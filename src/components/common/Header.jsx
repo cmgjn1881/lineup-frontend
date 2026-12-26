@@ -2,12 +2,15 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import BrandLogo from '../BrandLogo';
+import NoticeBell from '../NoticeBell';
+import { useAuth } from '../../context/useAuth';
 import { useHeaderActions } from '../../context/HeaderActionsContext.jsx';
 
 const Header = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { actions, title } = useHeaderActions();
+  const { isAuthenticated } = useAuth();
 
   const isHome = pathname === '/teams';
   const isProfilePage = pathname === '/profile';
@@ -36,7 +39,10 @@ const Header = () => {
           )}
         </div>
         <div className="max-w-[calc(100vw-6.5rem)] md:max-w-[21.5rem] text-center text-title leading-tight font-semibold text-ink">{title}</div>
-        <div className="flex justify-end">{actions}</div>
+        <div className="flex justify-end">
+          {isHome && isAuthenticated && <NoticeBell />}
+          {actions}
+        </div>
       </div>
     </header>
   );

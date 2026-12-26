@@ -113,3 +113,32 @@
     margin: 0;
   }
 }
+
+/* 로딩 중인 자리를 지나가는 빛: 0.8초 동안 지나가고 1.5초 쉽니다. 위치 값은 Shimmer.jsx에서 넣습니다. */
+.shimmer {
+  --shimmer-dim: color-mix(in srgb, var(--color-surface-2) 25%, transparent);
+  background: linear-gradient(
+      105deg,
+      var(--shimmer-dim) calc(50% - 200px),
+      var(--color-surface-2) 50%,
+      var(--shimmer-dim) calc(50% + 200px)
+    )
+    no-repeat;
+  background-size: calc(var(--shimmer-w) * 4) var(--shimmer-h);
+  animation: shimmer 2.3s linear infinite;
+}
+@keyframes shimmer {
+  0%,
+  65% {
+    background-position: calc(var(--shimmer-w) * -2.6 - var(--shimmer-x)) calc(var(--shimmer-y) * -1);
+  }
+  100% {
+    background-position: calc(var(--shimmer-w) * -0.4 - var(--shimmer-x)) calc(var(--shimmer-y) * -1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    background: var(--shimmer-dim);
+    animation: none;
+  }
+}

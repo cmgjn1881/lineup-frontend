@@ -21,5 +21,7 @@ export default defineConfig({
     command: `npx vite build --mode development --outDir ${OUT_DIR} --emptyOutDir && npx vite preview --mode development --outDir ${OUT_DIR} --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
+    // Firebase 요청도 가짜 응답으로 대체하므로 실제 값을 쓰지 않습니다. (helpers.js의 mockNotices)
+    env: { VITE_FIREBASE_API_KEY: 'test', VITE_FIREBASE_PROJECT_ID: 'test', VITE_FIREBASE_APP_ID: '1:1:web:1' },
   },
 });

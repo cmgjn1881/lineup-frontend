@@ -9,6 +9,7 @@ import LoginPage from './pages/LoginPage';
 import HomePage from './pages/HomePage';
 import TeamDetailPage from './pages/TeamDetailPage';
 import PlayerListPage from './pages/PlayerListPage';
+import NoticePage from './pages/NoticePage';
 import ProfilePage from './pages/ProfilePage';
 import GuestHome from './components/GuestHome';
 import TeamRoute from './components/TeamRoute';
@@ -139,6 +140,14 @@ const router = createHashRouter([
         element: (
           <ProtectedRoute>
             <FormationWrapper />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'notices',
+        element: (
+          <ProtectedRoute>
+            <NoticePage />
           </ProtectedRoute>
         ),
       },
