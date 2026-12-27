@@ -22,9 +22,56 @@
     <meta name="theme-color" content="#000000" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>lineup-frontend</title>
+    <!-- 앱 파일을 받는 동안에도 보여야 하므로 CSS 파일이 아닌 여기에 둡니다. Splash.jsx도 이 스타일을 씁니다. -->
+    <style>
+      html {
+        background: #202020;
+      }
+      .splash {
+        position: fixed;
+        inset: 0;
+        margin: 0 auto;
+        padding-bottom: 52px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: #000;
+        color: #f4f4f6;
+        font: 800 34px/1 'Pretendard Variable', Pretendard, -apple-system, system-ui, sans-serif;
+        letter-spacing: -0.03em;
+      }
+      @media (min-width: 768px) {
+        .splash {
+          max-width: 448px;
+        }
+      }
+      /* 그림 둘레의 빈 공간을 잘라 캐릭터만 보여줍니다. Mascot.jsx와 같은 비율입니다. */
+      .splash-mascot {
+        position: relative;
+        width: 134px;
+        aspect-ratio: 256 / 364;
+        overflow: hidden;
+      }
+      .splash-mascot img {
+        position: absolute;
+        left: -54.7%;
+        top: -27.5%;
+        width: 200%;
+        max-width: none;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- 앱이 준비되면 React가 이 자리를 바꿉니다. -->
+      <div class="splash">
+        <span class="splash-mascot"><img src="/src/assets/mascot.svg" alt="" /></span>
+        squad builder
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

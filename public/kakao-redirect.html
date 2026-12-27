@@ -3,6 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <title>카카오 로그인 리다이렉트</title>
+    <!-- 바로 앱으로 이동하므로, 시작 화면과 같은 검은 배경만 보여줍니다. -->
+    <style>
+      html {
+        background: #000;
+      }
+    </style>
     <script>
       document.addEventListener('DOMContentLoaded', () => {
         const params = new URLSearchParams(window.location.search);
@@ -26,7 +32,5 @@
       });
     </script>
   </head>
-  <body>
-    카카오 로그인 처리 중...
-  </body>
+  <body></body>
 </html>
