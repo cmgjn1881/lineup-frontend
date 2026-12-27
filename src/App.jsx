@@ -12,13 +12,15 @@ import PlayerListPage from './pages/PlayerListPage';
 import NoticePage from './pages/NoticePage';
 import ProfilePage from './pages/ProfilePage';
 import GuestHome from './components/GuestHome';
+import FormationSkeleton from './components/FormationSkeleton';
+import PlayerListSkeleton from './components/PlayerListSkeleton';
+import TeamDetailSkeleton from './components/TeamDetailSkeleton';
 import TeamRoute from './components/TeamRoute';
 import ScrollToTop from './components/ScrollToTop';
 import KakaoCallback from './pages/KakaoCallback';
 import Header from './components/common/Header';
 import HeaderActionsProvider from './context/HeaderActionsContext.jsx';
 import FooterNav from './components/common/FooterNav';
-import LoadingOverlay from './components/common/LoadingOverlay';
 import { loadFormationPage, preloadFormationPage } from './utils/loadFormationPage';
 import { loadFonts } from './utils/loadFonts';
 
@@ -48,13 +50,21 @@ const GuestRoute = ({ guest, children }) => {
   return wasAuthenticated ? <Navigate to="/" replace /> : guest;
 };
 
-const TeamDetailWrapper = () => <TeamRoute>{(team, teamId) => <TeamDetailPage team={team} teamId={teamId} />}</TeamRoute>;
+const TeamDetailWrapper = () => (
+  <TeamRoute fallback={<TeamDetailSkeleton />}>
+    {(team, teamId) => <TeamDetailPage team={team} teamId={teamId} />}
+  </TeamRoute>
+);
 
-const PlayerListWrapper = () => <TeamRoute>{(_team, teamId) => <PlayerListPage teamId={teamId} />}</TeamRoute>;
+const PlayerListWrapper = () => (
+  <TeamRoute fallback={<PlayerListSkeleton />}>{(_team, teamId) => <PlayerListPage teamId={teamId} />}</TeamRoute>
+);
 
 const FormationWrapper = () => (
-  <Suspense fallback={<LoadingOverlay isActive mainText="포메이션 준비 중..." subText="잠시만 기다려주세요." />}>
-    <TeamRoute>{(team, teamId) => <FormationPage team={team} teamId={teamId} />}</TeamRoute>
+  <Suspense fallback={<FormationSkeleton />}>
+    <TeamRoute fallback={<FormationSkeleton />}>
+      {(team, teamId) => <FormationPage team={team} teamId={teamId} />}
+    </TeamRoute>
   </Suspense>
 );
 
@@ -67,6 +77,7 @@ const AppContent = () => {
   const location = useLocation();
   const isFormationPage = location.pathname.includes('/formation');
   const isLoginPage = location.pathname === '/';
+  const hasHeader = !isLoginPage && !location.pathname.startsWith('/kakao/');
   const hasFooter = /^\/(teams|profile)\/?$/.test(location.pathname); // 하단 메뉴는 홈과 내 정보에만 있습니다.
   const mainRef = useRef(null);
 
@@ -77,14 +88,14 @@ const AppContent = () => {
     // Flexbox 레이아웃 대신, fixed 헤더/푸터와 padding으로 공간을 확보하는 표준 방식으로 변경합니다.
     // 첫 화면의 설치 안내는 이전 디자인을 유지하므로, 새 글꼴은 LoginPage 안에서 따로 적용합니다.
     <div className={isLoginPage ? '' : 'font-app tracking-[-0.01em] text-ink'}>
-      {!isLoginPage && <Header />}
+      {hasHeader && <Header />}
       {/* 💡 [최종 수정] main 태그를 absolute 포지셔닝으로 변경하여 헤더/푸터 사이의 공간을 정확히 차지하도록 합니다. */}
       {/* h-full과 padding을 함께 사용하던 문제를 근본적으로 해결합니다. */}
       <main
         className={`w-full md:max-w-md md:mx-auto bg-black absolute inset-x-0 overflow-y-auto ${
           // 💡 [핵심 수정] 포메이션 페이지에서 '당겨서 새로고침' 방지
           isFormationPage ? 'overscroll-y-contain' : ''
-        } ${isLoginPage ? 'top-0' : 'top-14'} ${hasFooter ? 'bottom-16' : 'bottom-0'}`}
+        } ${hasHeader ? 'top-14' : 'top-0'} ${hasFooter ? 'bottom-16' : 'bottom-0'}`}
         ref={mainRef}
       >
         <ScrollToTop targetRef={mainRef} />

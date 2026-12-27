@@ -1,0 +1,23 @@
+import React from 'react';
+import PlayerIcon from './PlayerIcon';
+
+// 경기장 위의 한 자리. 위치가 바뀌면(불러오기, 자리 교체 등) 새 자리로 미끄러지듯 움직이고, 끄는 동안에는 손을 바로 따라갑니다.
+const PitchSlot = ({ player, isDimmed = false, isDragging = false, isTarget, isSelected, quarters, ...props }) => (
+  <div
+    {...props}
+    className={`absolute ${isDimmed ? 'opacity-45' : ''} ${
+      isDragging ? '' : 'transition-[left,top] duration-500 ease-spring motion-reduce:transition-none'
+    }`}
+    style={{
+      top: `clamp(var(--inset-top), ${player.y}%, 100% - var(--inset-bottom))`,
+      left: `${player.x}%`,
+      transform: 'translate(-50%, -50%)',
+      zIndex: isDragging ? 10 : 1, // 드래그 중인 선수를 위로 올립니다.
+      touchAction: 'none', // ⚽️ 드래그 중 브라우저의 스크롤/새로고침 동작 방지
+    }}
+  >
+    <PlayerIcon player={player} isDragging={isDragging} isTarget={isTarget} isSelected={isSelected} quarters={quarters} />
+  </div>
+);
+
+export default PitchSlot;

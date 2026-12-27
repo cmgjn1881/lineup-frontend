@@ -3,11 +3,12 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import FootballPitch from '../components/FootballPitch';
-import PlayerIcon from '../components/PlayerIcon';
+import PitchSlot from '../components/PitchSlot';
+import { ShimmerLine } from '../components/common/Shimmer';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import LeaveDialog from '../components/LeaveDialog';
-import { ChartNoAxesColumn, RotateCcw, Share } from 'lucide-react';
-import Button from '../components/common/Button';
+import FormationActions from '../components/FormationActions';
+import QuarterTabs from '../components/QuarterTabs';
 import { useApiClient } from '../api/ApiClient';
 import { useFormationDrag } from '../hooks/useFormationDrag';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
@@ -16,27 +17,13 @@ import ShareScreen from '../components/ShareScreen';
 import QuarterStatusSheet from '../components/QuarterStatusSheet';
 import SlotSheet from '../components/SlotSheet';
 import UnassignedPlayers from '../components/UnassignedPlayers';
+import { LOW_SCREEN, PITCH_INSET, PITCH_SIZE } from '../utils/formationLayout';
 import { formatMatch } from '../utils/matchInfo';
 import { compareByPosition, putMatchingFirst } from '../utils/positions';
 import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import { usePageNavigation } from '../hooks/usePageNavigation.js';
 import { useFormationManager } from '../hooks/useFormationManager.js';
 import LoadingOverlay from '../components/common/LoadingOverlay.jsx';
-
-const TOOL_BUTTON =
-  'w-13 min-h-11 flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold text-ink-2 hover:text-ink transition duration-150 active:scale-98';
-
-// 경기장을 남는 공간에 꽉 채웁니다. (6rem은 경기장 위쪽 영역의 높이) 세로로 긴 화면에서도 2:3보다 길어지지는 않습니다.
-// 10rem은 키보드가 올라온 때처럼 아주 낮은 화면을 위한 최소 높이이며, 이때만 스크롤됩니다.
-const PITCH_SIZE = 'h-[max(10rem,min(100cqh-6rem,150cqw))]';
-
-// 맨 위나 아래에 있는 선수의 이름과 출전 막대가 경기장 밖으로 잘리지 않도록 남겨 두는 높이.
-// 화면에 그리는 위치만 바꾸고, 저장하는 좌표는 그대로입니다.
-const PITCH_INSET = '[--inset-top:2.5rem] [--inset-bottom:3.125rem] compact:[--inset-top:1.875rem] compact:[--inset-bottom:2.375rem]';
-
-// 이보다 낮은 화면(아이폰 SE 등)에서는 선수 목록까지 놓으면 경기장이 너무 작아져 자리 이름을 표시할 수 없습니다.
-// 이때는 목록을 빼고, 자리를 누르면 바텀 시트에서 선수를 고르게 합니다.
-const LOW_SCREEN = '(max-height: 757px)';
 
 const FormationPage = ({ team, teamId }) => {
   const { setTitle } = useHeaderActions();
@@ -69,6 +56,9 @@ const FormationPage = ({ team, teamId }) => {
   const isLowScreen = useMediaQuery(LOW_SCREEN);
   const [selectedSlotId, setSelectedSlotId] = useState(null); // 넣거나 바꿀 선수를 고르는 중인 자리
   const [isShareOpen, setIsShareOpen] = useState(false);
+
+  // 저장된 포메이션을 열었는지. 그전에는 누를 수 없고, 빈 자리만 보여줍니다. (FormationSkeleton과 같은 모양)
+  const [isOpened, setIsOpened] = useState(!routeFormationId);
 
   // 이미 화면에 반영한 주소의 포메이션 ID. 주소가 이 값과 다를 때만 새로 불러옵니다.
   const openedFormationIdRef = useRef(null);
@@ -162,9 +152,12 @@ const FormationPage = ({ team, teamId }) => {
     openedFormationIdRef.current = routeFormationId;
     openFormation(routeFormationId).then((name) => {
       // 삭제됐거나 권한이 없는 포메이션이면 팀 화면으로 돌려보냅니다.
-      if (!name && isMountedRef.current) navigate(`/teams/${teamId}`, { replace: true, state: locationState });
+      if (name) setIsOpened(true);
+      else if (isMountedRef.current) navigate(`/teams/${teamId}`, { replace: true, state: locationState });
     });
   }, [routeFormationId, playersLoading, openFormation, navigate, teamId, locationState]);
+
+  const isOpening = !isOpened || isLoadingFormation;
 
   // 헤더에 '우리 팀 vs 상대 팀'(상대 팀이 없으면 우리 팀)과 포메이션 이름을 표시합니다.
   const headerTitle = currentMatch.opponent ? `${teamName} vs ${currentMatch.opponent}` : teamName;
@@ -172,11 +165,13 @@ const FormationPage = ({ team, teamId }) => {
     setTitle(
       <>
         <span className="block truncate">{headerTitle}</span>
-        <small className="block text-caption font-medium text-ink-3 truncate">{currentFormationName || '새 라인업'}</small>
+        <small className="block text-caption font-medium text-ink-3 truncate">
+          {isOpening ? '\u00a0' : currentFormationName || '새 라인업'}
+        </small>
       </>
     );
     return () => setTitle(null);
-  }, [setTitle, headerTitle, currentFormationName]);
+  }, [setTitle, headerTitle, currentFormationName, isOpening]);
 
   // 나가려다 '저장하기'를 고르면, 저장을 마친 뒤 이전 화면으로 돌아갑니다.
   const leaveAfterSaveRef = useRef(false);
@@ -228,6 +223,13 @@ const FormationPage = ({ team, teamId }) => {
     .sort(compareByPosition);
   const unassignedPlayers = selectedSlot ? putMatchingFirst(sortedUnassigned, selectedSlot.posKey) : sortedUnassigned;
 
+  const assignedCounts = Object.fromEntries(
+    [1, 2, 3, 4].map((quarter) => [
+      quarter,
+      formationsByQuarter[quarter]?.filter((player) => player.dbPlayerId).length ?? 0,
+    ])
+  );
+
   const handleSelectQuarter = (quarter) => {
     setPickedPlayer(null);
     setSelectedSlotId(null);
@@ -258,6 +260,7 @@ const FormationPage = ({ team, teamId }) => {
   };
 
   const getHint = () => {
+    if (isOpening) return '\u00a0'; // 안내는 LoadingOverlay에 나옵니다.
     if (pickedPlayer) return `${pickedPlayer.name} 선수를 넣을 자리를 눌러주세요`;
     if (selectedSlot && !isLowScreen) {
       const { dbPlayerId, name, posKey } = selectedSlot;
@@ -282,83 +285,50 @@ const FormationPage = ({ team, teamId }) => {
 
   return (
     <div className="h-full flex flex-col">
-      <LoadingOverlay
-        isActive={isLoadingFormation}
-        mainText="포메이션 불러오는 중..."
-        subText="선택하신 포메이션을 적용하고 있습니다."
-      />
+      <LoadingOverlay isActive={isOpening} mainText="라인업을 불러오는 중이에요" subText="잠시만 기다려주세요." />
       <LoadingOverlay isActive={isProcessing} mainText="포메이션 저장 중..." subText="잠시만 기다려주세요." />
 
       {/* 1. 경기 정보, 쿼터, 경기장: 화면이 작으면 이 영역만 스크롤됩니다. */}
-      <div className="grow min-h-0 [container-type:size] overflow-y-auto overscroll-y-contain px-4.5 pb-1">
-        <div className="h-7 flex items-center gap-2 text-xs text-ink-2">
-          <p className="grow min-w-0 truncate">{matchSummary}</p>
-          <label className="shrink-0 flex items-center gap-1">
-            심판
-            <input
-              type="text"
-              value={referees[activeQuarter] || ''}
-              onChange={(e) => setReferees((prev) => ({ ...prev, [activeQuarter]: e.target.value }))}
-              placeholder="이름 입력"
-              maxLength="4"
-              className="w-13 py-1 bg-transparent font-semibold text-ink placeholder:font-normal placeholder:text-ink-3 border-b border-dashed border-surface-3 focus:outline-none focus:border-accent-text transition-colors"
-            />
-          </label>
-        </div>
+      <div inert={isOpening} className="grow min-h-0 [container-type:size] overflow-y-auto overscroll-y-contain px-4.5 pb-1">
+        {isOpening ? (
+          <ShimmerLine className="h-7" barClassName="w-[45%] h-2.5" />
+        ) : (
+          <div className="h-7 flex items-center gap-2 text-xs text-ink-2">
+            <p className="grow min-w-0 truncate">{matchSummary}</p>
+            <label className="shrink-0 flex items-center gap-1">
+              심판
+              <input
+                type="text"
+                value={referees[activeQuarter] || ''}
+                onChange={(e) => setReferees((prev) => ({ ...prev, [activeQuarter]: e.target.value }))}
+                placeholder="이름 입력"
+                maxLength="4"
+                className="w-13 py-1 bg-transparent font-semibold text-ink placeholder:font-normal placeholder:text-ink-3 border-b border-dashed border-surface-3 focus:outline-none focus:border-accent-text transition-colors"
+              />
+            </label>
+          </div>
+        )}
 
-        <div className="mt-1.5 mb-2.5 p-0.75 grid grid-cols-4 rounded-control bg-surface-1">
-          {[1, 2, 3, 4].map((quarter) => {
-            const isActive = activeQuarter === quarter;
-            const count = formationsByQuarter[quarter]?.filter((player) => player.dbPlayerId).length ?? 0;
-            return (
-              <button
-                key={quarter}
-                type="button"
-                onClick={() => handleSelectQuarter(quarter)}
-                aria-pressed={isActive}
-                className={`h-11 rounded-[9px] flex flex-col items-center justify-center transition-colors duration-150 ${
-                  isActive ? 'bg-surface-3' : ''
-                }`}
-              >
-                <span className={`text-body leading-tight font-bold ${isActive ? 'text-ink' : 'text-ink-2'}`}>
-                  {quarter}Q
-                </span>
-                <span className={`text-[10px] leading-tight font-semibold ${isActive ? 'text-accent-text' : 'text-ink-3'}`}>
-                  {count}명
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <QuarterTabs
+          activeQuarter={activeQuarter}
+          counts={isOpening ? undefined : assignedCounts}
+          onSelect={handleSelectQuarter}
+        />
 
         <FootballPitch ref={setPitchRef} className={`${PITCH_SIZE} ${PITCH_INSET}`} onClick={handlePitchClick}>
           {formationsByQuarter[activeQuarter]?.map((player) => (
-            <div
+            <PitchSlot
               key={player.id}
-              className={`absolute ${selectedSlot && !isLowScreen && player.id !== selectedSlotId ? 'opacity-45' : ''} ${
-                player.id === draggingId
-                  ? ''
-                  : 'transition-[left,top] duration-500 ease-spring motion-reduce:transition-none'
-              }`}
+              player={player}
+              isDimmed={selectedSlot && !isLowScreen && player.id !== selectedSlotId}
+              isDragging={player.id === draggingId}
+              isTarget={!!pickedPlayer}
+              isSelected={player.id === selectedSlotId}
+              quarters={quartersByPlayer[player.dbPlayerId]}
               onMouseDown={(e) => handleMouseDown(e, player.id)}
               onTouchStart={(e) => handleMouseDown(e, player.id)}
               onClick={() => handleSlotPress(player)}
-              style={{
-                top: `clamp(var(--inset-top), ${player.y}%, 100% - var(--inset-bottom))`,
-                left: `${player.x}%`,
-                transform: 'translate(-50%, -50%)',
-                zIndex: player.id === draggingId ? 10 : 1, // 드래그 중인 선수를 위로 올립니다.
-                touchAction: 'none', // ⚽️ 드래그 중 브라우저의 스크롤/새로고침 동작 방지
-              }}
-            >
-              <PlayerIcon
-                player={player}
-                isDragging={player.id === draggingId}
-                isTarget={!!pickedPlayer}
-                isSelected={player.id === selectedSlotId}
-                quarters={quartersByPlayer[player.dbPlayerId]}
-              />
-            </div>
+            />
           ))}
         </FootballPitch>
       </div>
@@ -371,41 +341,26 @@ const FormationPage = ({ team, teamId }) => {
         >
           {getHint()}
         </p>
-        {!isLowScreen && (
-          <UnassignedPlayers
-            players={unassignedPlayers}
-            loading={playersLoading}
-            pickedId={pickedPlayer?.id}
-            onPick={selectedSlot ? handleSelectForSlot : setPickedPlayer}
-            selectedSlot={selectedSlot}
-            onRemove={handleRemoveFromSlot}
-            quartersByPlayer={quartersByPlayer}
-            onOpenStatus={() => setIsStatusOpen(true)}
-          />
-        )}
-        <div className="mt-2.5 px-3.5 flex items-center gap-1">
-          <button type="button" onClick={handleReset} className={TOOL_BUTTON} aria-label="포메이션 초기화">
-            <RotateCcw className="w-5.5 h-5.5" strokeWidth={1.8} />
-            초기화
-          </button>
-          {isLowScreen && (
-            <button type="button" onClick={() => setIsStatusOpen(true)} className={TOOL_BUTTON}>
-              <ChartNoAxesColumn className="w-5.5 h-5.5" strokeWidth={1.8} />
-              출전 현황
-            </button>
+        <div inert={isOpening}>
+          {!isLowScreen && (
+            <UnassignedPlayers
+              players={unassignedPlayers}
+              loading={playersLoading || isOpening}
+              pickedId={pickedPlayer?.id}
+              onPick={selectedSlot ? handleSelectForSlot : setPickedPlayer}
+              selectedSlot={selectedSlot}
+              onRemove={handleRemoveFromSlot}
+              quartersByPlayer={quartersByPlayer}
+              onOpenStatus={() => setIsStatusOpen(true)}
+            />
           )}
-          <button
-            type="button"
-            onClick={() => setIsShareOpen(true)}
-            className={TOOL_BUTTON}
-            aria-label="포메이션 공유"
-          >
-            <Share className="w-5.5 h-5.5" strokeWidth={1.8} />
-            공유
-          </button>
-          <Button onClick={handleSaveClick} className="grow ml-1.5" aria-label="포메이션 저장하기">
-            저장하기
-          </Button>
+          <FormationActions
+            isLowScreen={isLowScreen}
+            onReset={handleReset}
+            onOpenStatus={() => setIsStatusOpen(true)}
+            onShare={() => setIsShareOpen(true)}
+            onSave={handleSaveClick}
+          />
         </div>
       </div>
 

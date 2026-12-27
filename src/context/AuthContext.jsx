@@ -5,6 +5,7 @@ import axios from 'axios';
 import { API_BASE_URL, ApiClient } from '../api/ApiClient';
 import { AuthContext } from './AuthContextDefinition';
 import toast from 'react-hot-toast';
+import Splash from '../components/Splash';
 
 export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -173,9 +174,8 @@ export const AuthProvider = ({ children }) => {
   );
 
   if (isLoading) {
-    // 💡 [핵심 수정] AuthProvider는 더 이상 레이아웃을 그리지 않습니다.
-    // 로딩 중에는 자식 컴포넌트(RouterProvider)의 렌더링을 막기 위해 아무것도 반환하지 않습니다.
-    return null;
+    // 로그인 정보를 확인하기 전에는 화면(RouterProvider)을 그리지 않고, index.html의 첫 화면을 그대로 이어갑니다.
+    return <Splash />;
   }
 
   return <AuthContext.Provider value={authContextValue}>{children}</AuthContext.Provider>;

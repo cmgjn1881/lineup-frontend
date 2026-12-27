@@ -1,11 +1,13 @@
 // src/pages/KakaoCallback.jsx (새 파일)
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import axios from 'axios'; // 💡 카카오와 직접 통신하기 위해 axios를 임포트합니다.
 import { useNavigate } from 'react-router-dom';
 import { useApiClient } from '../api/ApiClient';
 import { useAuth } from '../context/useAuth';
-import { Loader2 } from 'lucide-react';
+import Button from '../components/common/Button';
+import Mascot from '../components/Mascot';
+import Splash from '../components/Splash';
 
 const KakaoCallback = () => {
   //const location = useLocation();
@@ -13,6 +15,7 @@ const KakaoCallback = () => {
   const api = useApiClient();
   const auth = useAuth();
   const [error, setError] = useState(null);
+  const isStarted = useRef(false);
 
   // 💡 [개선] 1. 인가 코드로 카카오 토큰을 요청하는 함수를 분리합니다.
   const getKakaoToken = useCallback(async (code) => {
@@ -60,13 +63,16 @@ const KakaoCallback = () => {
 
   // 💡 [수정] 컴포넌트가 마운트되면 localStorage에서 인가 코드를 직접 확인하여 로그인 프로세스를 시작합니다.
   useEffect(() => {
+    // 인가 코드는 한 번만 쓸 수 있으므로, 이 effect가 다시 실행되어도 처음 한 번만 처리합니다.
+    if (isStarted.current) return;
+    isStarted.current = true;
+
     const processKakaoLogin = async () => {
       // 💡 [수정] 1. URL 쿼리 대신 localStorage에서 인가 코드를 가져옵니다.
       const code = localStorage.getItem('kakao-code');
       const kakaoError = localStorage.getItem('kakao-error');
 
       // 사용한 코드는 즉시 삭제하여 보안을 강화합니다.
-      // 이 로직이 useEffect 내에서 여러 번 실행되더라도 문제가 발생하지 않도록 합니다.
       localStorage.removeItem('kakao-code');
       localStorage.removeItem('kakao-error');
 
@@ -78,10 +84,9 @@ const KakaoCallback = () => {
         return;
       }
 
-      // 💡 [수정] 코드가 없으면 그냥 리턴하여 무한 로딩 상태를 유지합니다.
-      // kakao-redirect.html에서 코드를 설정하고 이 페이지로 리디렉션하므로,
-      // 잠시 후 코드가 발견될 것입니다. 만약 계속 코드가 없다면 문제가 있는 상황입니다.
+      // 처리 중에 새로고침하는 등 코드가 이미 쓰인 경우에는 로딩에 갇히지 않도록 첫 화면으로 보냅니다.
       if (!code) {
+        navigate('/', { replace: true });
         return;
       }
 
@@ -106,28 +111,32 @@ const KakaoCallback = () => {
     };
 
     processKakaoLogin();
-  }, [getKakaoToken, loginToServer]);
+  }, [getKakaoToken, loginToServer, navigate]);
+
+  if (error) {
+    return (
+      <div className="h-full px-5.5 flex flex-col items-center justify-center text-center">
+        <Mascot className="w-21 -mb-7 z-10" />
+        <div role="alert" className="w-full px-5 pt-11 pb-5 rounded-modal bg-surface-2">
+          <h1 className="text-lg leading-6 font-bold text-ink">로그인하지 못했어요</h1>
+          <p className="mt-2 text-sm leading-5.5 font-medium text-ink-2 break-keep wrap-anywhere">{error}</p>
+          <Button variant="neutral" onClick={() => navigate('/', { replace: true })} className="mt-5.5 h-12 w-full">
+            로그인 화면으로 돌아가기
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col items-center justify-center h-screen">
-      {error ? (
-        <div className="text-center">
-          <p className="text-red-500 font-bold mb-4">로그인 오류</p>
-          <p className="text-gray-700">{error}</p>
-          <button
-            onClick={() => navigate('/')}
-            className="mt-6 py-2 px-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
-          >
-            로그인 페이지로 돌아가기
-          </button>
-        </div>
-      ) : (
-        <div className="flex items-center text-gray-600">
-          <Loader2 className="w-8 h-8 animate-spin mr-3" />
-          <p className="text-lg">카카오 로그인 처리 중입니다...</p>
-        </div>
-      )}
-    </div>
+    <Splash>
+      <p
+        role="status"
+        className="absolute inset-x-0 bottom-[calc(3rem+env(safe-area-inset-bottom))] text-center text-sm font-medium tracking-normal text-ink-2"
+      >
+        카카오 로그인 중이에요
+      </p>
+    </Splash>
   );
 };
 

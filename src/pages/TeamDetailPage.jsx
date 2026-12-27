@@ -7,8 +7,10 @@ import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import Button from '../components/common/Button';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import Skeleton from '../components/common/Skeleton';
+import { ShimmerLine } from '../components/common/Shimmer';
 import EmptyState from '../components/EmptyState';
+import FormationCardSkeleton from '../components/FormationCardSkeleton';
+import FormationListSkeleton from '../components/FormationListSkeleton';
 import FormationThumbnail from '../components/FormationThumbnail';
 import TeamBadge from '../components/TeamBadge';
 import { useFormationList } from '../hooks/useFormationList';
@@ -117,10 +119,8 @@ const NextPagePlaceholder = ({ onReach }) => {
 
   return (
     <>
-      <div ref={ref}>
-        <Skeleton className="aspect-2/3 rounded-control" />
-      </div>
-      <Skeleton className="aspect-2/3 rounded-control" />
+      <FormationCardSkeleton ref={ref} />
+      <FormationCardSkeleton />
     </>
   );
 };
@@ -129,7 +129,7 @@ const TeamDetailPage = ({ team, teamId }) => {
   const api = useApiClient();
   const { formations, totalCount, loadId, hasNext, error, setError, reload, loadMore, loadAll } =
     useFormationList(teamId);
-  const [playerCount, setPlayerCount] = useState(null);
+  const [playerCount, setPlayerCount] = useState(null); // 불러오지 못하면 undefined
   const [isSelecting, setIsSelecting] = useState(false); // 삭제할 라인업을 고르는 중
   const [selectedIds, setSelectedIds] = useState([]);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -140,7 +140,10 @@ const TeamDetailPage = ({ team, teamId }) => {
     api
       .getTeamPlayers(teamId)
       .then((res) => setPlayerCount(res.data.length))
-      .catch((err) => console.error('선수 목록 조회 실패:', err));
+      .catch((err) => {
+        console.error('선수 목록 조회 실패:', err);
+        setPlayerCount((prev) => prev ?? undefined);
+      });
   }, [api, teamId]);
 
   useEffect(fetchPlayerCount, [fetchPlayerCount]);
@@ -206,11 +209,14 @@ const TeamDetailPage = ({ team, teamId }) => {
     <div className="px-4.5 pb-24">
       <div className="pt-1 flex items-center gap-3.5">
         <TeamBadge size="lg" />
-        <div className="min-w-0">
+        <div className="grow min-w-0">
           <h1 className="text-headline leading-snug font-bold tracking-tight text-ink truncate">{team.name}</h1>
-          {!isLoadFailed && (
-            <p className="min-h-5 text-[13px] text-ink-3">{playerCount !== null && `선수 ${playerCount}명`}</p>
-          )}
+          {!isLoadFailed &&
+            (playerCount === null ? (
+              <ShimmerLine className="h-5" barClassName="w-[60%] h-2.5" />
+            ) : (
+              <p className="min-h-5 text-[13px] text-ink-3">{playerCount !== undefined && `선수 ${playerCount}명`}</p>
+            ))}
         </div>
       </div>
 
@@ -222,10 +228,10 @@ const TeamDetailPage = ({ team, teamId }) => {
         선수 관리
       </Link>
 
-      {!isLoadFailed && (
+      {formations !== null && (
         <div
           className={`mt-4 h-11 flex items-center justify-between border-b ${
-            formations?.length === 0 ? 'border-transparent' : 'border-line'
+            formations.length === 0 ? 'border-transparent' : 'border-line'
           }`}
         >
           <h2 className="text-body font-semibold text-ink">라인업 {totalCount}</h2>
@@ -247,11 +253,7 @@ const TeamDetailPage = ({ team, teamId }) => {
       {error === 'list' && <LoadError onRetry={handleRetry} />}
 
       {isLoadFailed ? null : formations === null ? (
-        <div className="pt-4 grid grid-cols-2 gap-x-2.5 gap-y-4">
-          {[1, 2, 3, 4].map((key) => (
-            <Skeleton key={key} className="aspect-2/3 rounded-control" />
-          ))}
-        </div>
+        <FormationListSkeleton />
       ) : hasFormations ? (
         <>
           <div className="pt-4 grid grid-cols-2 gap-x-2.5 gap-y-4">

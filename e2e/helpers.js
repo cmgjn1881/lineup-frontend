@@ -227,7 +227,8 @@ export const openFormation = async (page) => {
   await expect(icons(page)).toHaveCount(11);
 };
 
-export const icons = (page) => page.locator('.cursor-grab');
+// 경기장의 선수 아이콘. 불러오는 동안의 자리(inert)는 누를 수 없으므로 세지 않습니다.
+export const icons = (page) => page.locator('.cursor-grab:not([inert] *)');
 
 // 포메이션 화면에서 팀 화면으로 돌아가 저장된 전술의 썸네일을 누릅니다.
 export const loadSavedFormation = async (page) => {

@@ -2,21 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 // 💡 constants는 FormationPage와 동일한 경로에서 import해야 합니다.
-import { SLOT_ZONES_BOUNDS, findZoneKeyByCoordinates, POSITIONS, DEFAULT_PLAYERS } from '../utils/formationConstants';
-
-// 🔑 [도우미 함수] 초기 포메이션 데이터 준비
-const calculateInitialFormation = () => {
-  return DEFAULT_PLAYERS.map((player, index) => {
-    const [y, x] = POSITIONS[player.posKey];
-    return {
-      ...player,
-      id: index + 1,
-      dbPlayerId: null, // DB 선수가 할당되면 여기에 실제 ID를 저장
-      x: x, // 초기 X 좌표 (%)
-      y: y, // 초기 Y 좌표 (%)
-    };
-  });
-};
+import { SLOT_ZONES_BOUNDS, calculateInitialFormation, findZoneKeyByCoordinates } from '../utils/formationConstants';
 
 const DRAG_THRESHOLD_PX = 3; // 이 거리보다 많이 움직여야 드래그로 봅니다.
 const SWAP_THRESHOLD = 5; // 이 거리(%) 안에 다른 선수가 있으면 자리를 바꿉니다.
