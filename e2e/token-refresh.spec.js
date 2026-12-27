@@ -2,15 +2,15 @@ import { test, expect } from '@playwright/test';
 import { icons, login, mockApi } from './helpers';
 
 // 'test' 토큰은 만료된 것으로 처리하고, 재발급된 토큰만 통과시킵니다.
-const expireToken = async (page, { refreshFails = false } = {}) => {
+const expireToken = async (page, { refreshReply } = {}) => {
   const refreshes = [];
   await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const request = route.request();
     if (request.method() === 'OPTIONS') return route.fallback();
     if (new URL(request.url()).pathname === '/api/auth/refresh') {
       refreshes.push(request.postDataJSON().refreshToken);
-      return refreshFails
-        ? route.fulfill({ status: 401, json: {} })
+      return refreshReply
+        ? refreshReply(route)
         : route.fulfill({ json: { accessToken: 'new', refreshToken: 'new-refresh' } });
     }
     return request.headers().authorization === 'Bearer new'
@@ -36,8 +36,29 @@ test('토큰이 만료되면 한 번만 재발급하고 하던 요청을 이어�
 });
 
 test('재발급에 실패하면 로그인 화면으로 보낸다', async ({ page }) => {
-  await expireToken(page, { refreshFails: true });
+  await expireToken(page, { refreshReply: (route) => route.fulfill({ status: 401, json: {} }) });
   await page.goto('/#/teams');
   await expect(page.getByRole('link', { name: '로그인 없이 둘러보기' })).toBeVisible();
   await expect(page.getByText('세션이 만료되어 자동으로 로그아웃되었습니다.')).toBeVisible();
 });
+
+for (const { name, refreshReply } of [
+  { name: '서버 오류', refreshReply: (route) => route.fulfill({ status: 503, json: {} }) },
+  { name: '네트워크 끊김', refreshReply: (route) => route.abort() },
+]) {
+  test(`${name}(으)로 재발급하지 못하면 로그인을 유지하고 다음에 다시 시도한다`, async ({ page }) => {
+    let isDown = true;
+    await expireToken(page, {
+      refreshReply: (route) =>
+        isDown ? refreshReply(route) : route.fulfill({ json: { accessToken: 'new', refreshToken: 'new-refresh' } }),
+    });
+    await page.goto('/#/teams');
+    await expect(page.getByText('팀 목록을 불러오지 못했습니다.').first()).toBeVisible();
+    await expect(page).toHaveURL(/#\/teams$/);
+    expect(await page.evaluate(() => localStorage.getItem('refreshToken'))).toBe('test');
+
+    isDown = false;
+    await page.reload();
+    await expect(page.getByRole('link', { name: /FC테스트/ })).toBeVisible();
+  });
+}

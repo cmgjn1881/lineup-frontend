@@ -91,9 +91,9 @@ export class ApiClient {
 
               return this.client(originalRequest);
             } catch (refreshError) {
-              // Refresh Token 만료 시 로그아웃 처리
               processFailedQueue(refreshError, null); // 💡 대기 중인 요청들 실패 처리
-              this.logout('session_expired');
+              // 서버가 토큰을 거부했을 때(401)만 로그아웃합니다. 서버 오류나 네트워크 끊김이면 로그인을 유지하고 다음 요청에서 다시 시도합니다.
+              if (refreshError.response?.status === 401) this.logout('session_expired');
               return Promise.reject(refreshError);
             } finally {
               this.isRefreshing = false; // 💡 재발급 프로세스 종료

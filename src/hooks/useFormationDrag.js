@@ -281,17 +281,25 @@ export const useFormationDrag = (referees) => {
       window.removeEventListener('mouseup', handleMouseUp);
       window.removeEventListener('touchmove', handleMouseMove);
       window.removeEventListener('touchend', handleMouseUp);
+      window.removeEventListener('touchcancel', handleMouseUp);
 
       // 드래그가 아닌 단순 클릭/탭이면 위치를 바꾸지 않습니다.
       if (!wasDragging) return;
 
       if (!finalDraggingId || !initialPosition) return;
 
+      const returnToStart = () => updatePlayer(finalDraggingId, { x: initialPosition.x, y: initialPosition.y });
+
+      // 전화가 오는 등 터치가 중간에 취소되면 놓은 것이 아니므로 원래 위치로 되돌립니다.
+      if (event.type === 'touchcancel') {
+        returnToStart();
+        return;
+      }
+
       // 3. 드롭 위치와 구역 계산
       const drop = toPitchPosition(getClientPoint(event), pitchRef);
       const targetPosKey = findZoneKeyByCoordinates(drop.x, drop.y);
       const originalPosKey = findZoneKeyByCoordinates(initialPosition.x, initialPosition.y);
-      const returnToStart = () => updatePlayer(finalDraggingId, { x: initialPosition.x, y: initialPosition.y });
 
       // 구역 밖에 놓으면 원래 위치로 되돌립니다.
       if (!targetPosKey) {
@@ -347,6 +355,7 @@ export const useFormationDrag = (referees) => {
       window.addEventListener('mouseup', handleMouseUp);
       window.addEventListener('touchmove', handleMouseMove, { passive: false });
       window.addEventListener('touchend', handleMouseUp);
+      window.addEventListener('touchcancel', handleMouseUp);
     },
     [handleMouseMove, handleMouseUp]
   );

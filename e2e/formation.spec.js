@@ -90,6 +90,26 @@ test.describe('손가락으로 드래그', () => {
     await page.touchscreen.tap(moved.x, moved.y);
     await expect(page.getByText(swapHint)).toBeVisible();
   });
+
+  test('끌던 중에 터치가 취소되면 제자리로 돌아가고, 다른 곳을 만져도 움직이지 않는다', async ({ page }) => {
+    await loadSavedFormation(page);
+    const before = await getSlots(page);
+    const from = await iconCenter(page, CDM);
+    const touch = await page.context().newCDPSession(page);
+    const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+    await send('touchStart', [from]);
+    for (let step = 1; step <= 5; step++) await send('touchMove', [{ x: from.x, y: from.y - step * 10 }]);
+    await expect.poll(async () => (await getSlots(page))[CDM].top).not.toBe(before[CDM].top);
+    await send('touchCancel', []);
+    await expect.poll(() => getSlots(page)).toEqual(before);
+
+    const label = await page.getByText('배정되지 않은 선수').boundingBox();
+    await send('touchStart', [{ x: label.x + 10, y: label.y + 5 }]);
+    for (let step = 1; step <= 5; step++) await send('touchMove', [{ x: label.x + 10 + step * 20, y: label.y - step * 40 }]);
+    await send('touchEnd', []);
+    expect(await getSlots(page)).toEqual(before);
+  });
 });
 
 test.describe('저장하지 않은 변경사항 경고', () => {
