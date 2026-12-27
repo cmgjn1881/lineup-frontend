@@ -12,13 +12,15 @@ import PlayerListPage from './pages/PlayerListPage';
 import NoticePage from './pages/NoticePage';
 import ProfilePage from './pages/ProfilePage';
 import GuestHome from './components/GuestHome';
+import FormationSkeleton from './components/FormationSkeleton';
+import PlayerListSkeleton from './components/PlayerListSkeleton';
+import TeamDetailSkeleton from './components/TeamDetailSkeleton';
 import TeamRoute from './components/TeamRoute';
 import ScrollToTop from './components/ScrollToTop';
 import KakaoCallback from './pages/KakaoCallback';
 import Header from './components/common/Header';
 import HeaderActionsProvider from './context/HeaderActionsContext.jsx';
 import FooterNav from './components/common/FooterNav';
-import LoadingOverlay from './components/common/LoadingOverlay';
 import { loadFormationPage, preloadFormationPage } from './utils/loadFormationPage';
 import { loadFonts } from './utils/loadFonts';
 
@@ -48,13 +50,21 @@ const GuestRoute = ({ guest, children }) => {
   return wasAuthenticated ? <Navigate to="/" replace /> : guest;
 };
 
-const TeamDetailWrapper = () => <TeamRoute>{(team, teamId) => <TeamDetailPage team={team} teamId={teamId} />}</TeamRoute>;
+const TeamDetailWrapper = () => (
+  <TeamRoute fallback={<TeamDetailSkeleton />}>
+    {(team, teamId) => <TeamDetailPage team={team} teamId={teamId} />}
+  </TeamRoute>
+);
 
-const PlayerListWrapper = () => <TeamRoute>{(_team, teamId) => <PlayerListPage teamId={teamId} />}</TeamRoute>;
+const PlayerListWrapper = () => (
+  <TeamRoute fallback={<PlayerListSkeleton />}>{(_team, teamId) => <PlayerListPage teamId={teamId} />}</TeamRoute>
+);
 
 const FormationWrapper = () => (
-  <Suspense fallback={<LoadingOverlay isActive mainText="포메이션 준비 중..." subText="잠시만 기다려주세요." />}>
-    <TeamRoute>{(team, teamId) => <FormationPage team={team} teamId={teamId} />}</TeamRoute>
+  <Suspense fallback={<FormationSkeleton />}>
+    <TeamRoute fallback={<FormationSkeleton />}>
+      {(team, teamId) => <FormationPage team={team} teamId={teamId} />}
+    </TeamRoute>
   </Suspense>
 );
 

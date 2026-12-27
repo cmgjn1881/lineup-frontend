@@ -4,15 +4,15 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import { Check, Search } from 'lucide-react';
+import { Check } from 'lucide-react';
 import LoadingOverlay from '../components/common/LoadingOverlay';
 import EmptyState from '../components/EmptyState';
+import { PlayerFilterSkeleton, PlayerRowsSkeleton } from '../components/PlayerListSkeleton';
 import PlayerMenu from '../components/PlayerMenu';
+import PlayerSearch from '../components/PlayerSearch';
 import PlayerSheet from '../components/PlayerSheet';
 import Button from '../components/common/Button';
 import PositionTag from '../components/common/PositionTag';
-import Skeleton from '../components/common/Skeleton';
-import TextInput from '../components/common/TextInput';
 import Shirt from '../components/Shirt';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
 import { compareNumbers, getPositionGroup } from '../utils/positions';
@@ -222,6 +222,7 @@ const PlayerListPage = ({ teamId }) => {
   const isEmpty = !loading && !error && players.length === 0;
 
   const isFirstLoading = loading && players.length === 0;
+  const isCountUnknown = players.length === 0 && (loading || !!error); // 선수가 0명인 것처럼 보이지 않게 합니다.
 
   // 선수가 없을 때의 안내에는 용병 필터를 보여주지 않습니다.
   const isFilterVisible = (group) =>
@@ -303,19 +304,12 @@ const PlayerListPage = ({ teamId }) => {
 
       {/* 스크롤해도 검색과 필터는 위에 고정됩니다. */}
       <div className="sticky top-0 z-5 bg-canvas pt-1 pb-3">
-        <div className="mx-4.5 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-3" aria-hidden="true" />
-          <TextInput
-            type="search"
-            className="h-10.5 pl-9"
-            placeholder="이름, 등번호로 검색"
-            aria-label="선수 검색"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+        <PlayerSearch value={search} onChange={(e) => setSearch(e.target.value)} />
         <div className="mt-1.5 px-4.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-          {[{ key: 'ALL', label: '전체', players }, ...groups.filter(isFilterVisible)].map(
+          {isCountUnknown ? (
+            <PlayerFilterSkeleton isStill={!loading} />
+          ) : (
+            [{ key: 'ALL', label: '전체', players }, ...groups.filter(isFilterVisible)].map(
             ({ key, label, players: groupPlayers }) => (
               // 보이는 칩보다 위아래로 넓게 눌리도록 버튼 높이를 44px로 둡니다.
               <button
@@ -334,6 +328,7 @@ const PlayerListPage = ({ teamId }) => {
                 </span>
               </button>
             )
+          )
           )}
         </div>
       </div>
@@ -346,14 +341,7 @@ const PlayerListPage = ({ teamId }) => {
           </Button>
         </div>
       ) : isFirstLoading ? (
-        <div className="px-4.5" aria-label="선수 목록 로딩 중">
-          {[1, 2, 3, 4, 5, 6].map((key) => (
-            <div key={key} className="py-2.5 flex items-center gap-3">
-              <Skeleton className="w-9 h-9 rounded-control" />
-              <Skeleton className="w-24 h-3 rounded-tag" />
-            </div>
-          ))}
-        </div>
+        <PlayerRowsSkeleton />
       ) : isEmpty ? (
         <EmptyState
           title="선수를 등록해 주세요"

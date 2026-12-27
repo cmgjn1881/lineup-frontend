@@ -91,3 +91,17 @@ export const DEFAULT_PLAYERS = [
   { name: 'PLAYER', position: 'ST', backNumber: '+', posKey: 'ST' },
   { name: 'PLAYER', position: 'LW', backNumber: '+', posKey: 'LW' },
 ];
+
+// 🔑 [도우미 함수] 초기 포메이션 데이터 준비
+export const calculateInitialFormation = () => {
+  return DEFAULT_PLAYERS.map((player, index) => {
+    const [y, x] = POSITIONS[player.posKey];
+    return {
+      ...player,
+      id: index + 1,
+      dbPlayerId: null, // DB 선수가 할당되면 여기에 실제 ID를 저장
+      x: x, // 초기 X 좌표 (%)
+      y: y, // 초기 Y 좌표 (%)
+    };
+  });
+};

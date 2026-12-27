@@ -4,17 +4,14 @@ import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTeam } from '../hooks/useTeam';
 import Button from './common/Button';
-import LoadingOverlay from './common/LoadingOverlay';
 
-// 팀 정보가 준비된 뒤에 하위 페이지를 렌더링합니다. children은 (team, teamId)를 받는 함수입니다.
-const TeamRoute = ({ children }) => {
+// 팀 정보가 준비된 뒤에 하위 페이지를 렌더링하고, 그전에는 fallback을 보여줍니다. children은 (team, teamId)를 받는 함수입니다.
+const TeamRoute = ({ fallback, children }) => {
   const { teamId } = useParams();
   const navigate = useNavigate();
   const { team, loading, error } = useTeam(teamId);
 
-  if (loading) {
-    return <LoadingOverlay isActive mainText="팀 정보 로딩 중..." subText="잠시만 기다려주세요." />;
-  }
+  if (loading) return fallback;
 
   if (!team) {
     return (

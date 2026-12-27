@@ -1,5 +1,5 @@
 import React from 'react';
-import Skeleton from './common/Skeleton';
+import { ShimmerBox } from './common/Shimmer';
 import PlayerTile from './PlayerTile';
 import RemoveButton from './RemoveButton';
 
@@ -22,7 +22,7 @@ const UnassignedPlayers = ({ players, loading, pickedId, onPick, selectedSlot, o
         <RemoveButton onClick={onRemove} className="h-12.5 pl-3 pr-3.5 ring-[1.5px] ring-inset ring-surface-3 text-ink-2" />
       )}
       {loading ? (
-        [1, 2, 3].map((key) => <Skeleton key={key} className="w-28 h-12.5 rounded-control shrink-0" />)
+        [1, 2, 3].map((key) => <ShimmerBox key={key} className="w-28 h-12.5 rounded-control shrink-0" />)
       ) : players.length === 0 ? (
         <p className="self-center text-[13px] text-ink-3">모든 선수가 이 쿼터에 배정됐어요.</p>
       ) : (
