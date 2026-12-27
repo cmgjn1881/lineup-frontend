@@ -10,7 +10,7 @@ const POSITIONS = [
   [50, 92], [84, 79], [64, 78], [36, 78], [16, 79], [68, 50], [50, 64], [32, 50], [84, 15], [50, 9], [16, 15],
 ];
 
-const PLAYERS = POSITIONS.map((_, i) => ({
+export const PLAYERS = POSITIONS.map((_, i) => ({
   playerId: i + 1,
   name: `선수${i + 1}`,
   number: i + 1,
@@ -36,6 +36,9 @@ export const SAVED_FORMATION = {
   })),
 };
 
+// 서버의 다가오는 경기 기준: 1시간 넘게 남은 경기만 응답합니다.
+const UPCOMING_FROM_MS = 60 * 60 * 1000;
+
 // 목록에서는 배치 대신 1쿼터 썸네일과 작성한 쿼터 수를 응답합니다.
 const toListItem = ({ formationId, name, createdAt, matchAt, matchPlace, opponent, placements }) => ({
   formationId,
@@ -46,7 +49,7 @@ const toListItem = ({ formationId, name, createdAt, matchAt, matchPlace, opponen
   opponent,
   thumbnail: placements
     .filter(({ quarter }) => quarter === 1)
-    .map(({ playerId, coordX, coordY }) => ({ coordX, coordY, backNumber: playerId, position: playerId === 1 ? 'GK' : 'MF' })),
+    .map(({ playerId, playerGuest, coordX, coordY }) => ({ coordX, coordY, ...(playerGuest ? {} : { backNumber: playerId }), position: playerId === 1 ? 'GK' : 'MF' })),
   filledQuarters: new Set(placements.map(({ quarter }) => quarter)).size,
 });
 
@@ -113,12 +116,16 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
     }],
     ['DELETE', /^\/api\/teams\/(\d+)$/, ([teamId]) => {
       teams = teams.filter((team) => team.teamId !== teamId);
+      formations = formations.filter((f) => f.teamId !== teamId);
       return { status: 204 };
     }],
     ['GET', /^\/api\/teams\/(\d+)\/players$/, () => ({ json: players })],
     // 요청은 backNumber, 응답은 number를 사용합니다.
-    ['POST', /^\/api\/teams\/(\d+)\/players$/, ([teamId], { name, position, backNumber }) => {
-      const player = { playerId: nextId++, teamId, name, position, number: backNumber, guest: false };
+    ['POST', /^\/api\/teams\/(\d+)\/players$/, ([teamId], { name, position, backNumber, guest = false }) => {
+      if (guest && players.filter((p) => p.guest).length >= 10) {
+        return { status: 400, json: { status: 400, message: '용병은 팀당 최대 10명까지 추가할 수 있습니다.' } };
+      }
+      const player = { playerId: nextId++, teamId, name, position, number: backNumber, guest };
       players = [...players, player];
       return { status: 201, json: player };
     }],
@@ -130,9 +137,24 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
       deleteByIds(query, players.map((p) => p.playerId), '선수', (ids) => {
         players = players.filter((p) => !ids.includes(p.playerId));
       })],
-    ['GET', /^\/api\/formation$/, (_, __, query) => ({
-      json: formations.filter((f) => String(f.teamId) === query.get('teamId')).map(toListItem),
-    })],
+    ['GET', /^\/api\/formation\/page$/, (_, __, query) => {
+      const [page, size] = [Number(query.get('page') ?? 0), Number(query.get('size') ?? 10)];
+      const all = formations
+        .filter((f) => String(f.teamId) === query.get('teamId'))
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt) || b.formationId - a.formationId);
+      const content = all.slice(page * size, (page + 1) * size).map(toListItem);
+      return { json: { content, page, size, hasNext: (page + 1) * size < all.length, totalCount: all.length } };
+    }],
+    ['GET', /^\/api\/formation\/upcoming$/, async () => {
+      // 테스트에서 고정한 시각을 씁니다. 화면을 옮기는 중이면 읽지 못할 수 있습니다.
+      const now = await page.evaluate(() => Date.now()).catch(() => Date.now());
+      const [match] = formations
+        .filter((f) => f.matchAt && new Date(f.matchAt) >= now + UPCOMING_FROM_MS)
+        .sort((a, b) => new Date(a.matchAt) - new Date(b.matchAt));
+      if (!match) return { status: 204 };
+      const { teamId, name } = teams.find((team) => team.teamId === match.teamId);
+      return { json: { ...toListItem(match), teamId, teamName: name } };
+    }],
     ['GET', /^\/api\/formation\/(\d+)$/, ([id]) => ({ json: formations.find((f) => f.formationId === id) })],
     // 저장과 수정은 객체가 아니라 포메이션 ID 숫자만 응답합니다.
     ['POST', /^\/api\/formation$/, (_, body) => {
@@ -162,7 +184,7 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
   );
   await mockNotices(page);
   // API 서버 주소와 관계없이 가로채므로, 로컬 백엔드가 켜져 있어도 요청이 전달되지 않습니다.
-  await page.route((url) => url.pathname.startsWith('/api/'), (route) => {
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const request = route.request();
     const method = request.method();
     const { pathname, searchParams } = new URL(request.url());
@@ -170,7 +192,7 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
 
     for (const [handlerMethod, pattern, respond] of handlers) {
       const match = method === handlerMethod && pathname.match(pattern);
-      if (match) return route.fulfill(respond(match.slice(1).map(Number), request.postDataJSON(), searchParams));
+      if (match) return route.fulfill(await respond(match.slice(1).map(Number), request.postDataJSON(), searchParams));
     }
     return route.fulfill({ status: 404, json: { message: `준비되지 않은 API: ${method} ${pathname}` } });
   });

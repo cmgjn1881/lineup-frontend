@@ -1,7 +1,7 @@
 import React from 'react';
 import PitchField from './PitchField';
 import Shirt from './Shirt';
-import { getPositionGroup } from '../utils/positions';
+import { compareNumbers, getPositionGroup } from '../utils/positions';
 
 // 카드는 항상 이 크기로 그리고, 화면에서는 바깥 요소가 확대·축소합니다. 그래서 기기와 상관없이 같은 이미지가 나옵니다.
 export const CARD_WIDTH = 304;
@@ -21,6 +21,7 @@ const MiniPitch = ({ players = [], showLabels = false }) => (
         <Shirt
           number={player.backNumber}
           isGoalkeeper={player.posKey === 'GK'}
+          isGuest={player.guest}
           className={showLabels ? 'w-5.5 h-5.5' : 'w-4 h-4'}
         />
         {showLabels && (
@@ -49,7 +50,8 @@ const Card = ({ ref, teamName, matchDate, title, subtitle, children }) => (
 
 const ORDER = ['GK', 'DF', 'MF', 'FW'];
 const byPosition = (a, b) =>
-  ORDER.indexOf(getPositionGroup(a.posKey)) - ORDER.indexOf(getPositionGroup(b.posKey)) || a.backNumber - b.backNumber;
+  ORDER.indexOf(getPositionGroup(a.posKey)) - ORDER.indexOf(getPositionGroup(b.posKey)) ||
+  compareNumbers(a.backNumber, b.backNumber);
 
 // 한 쿼터의 선발 명단. players는 자리에 배정된 선수입니다.
 export const QuarterCard = ({ quarter, players, referee, opponent, place, ...card }) => (
@@ -64,7 +66,11 @@ export const QuarterCard = ({ quarter, players, referee, opponent, place, ...car
         {[...players].sort(byPosition).map((player) => (
           <li key={player.id} className="min-w-0 flex items-center gap-1.5 text-[10.5px] leading-4">
             <span className="w-4 shrink-0 text-right font-number text-[13px] font-bold text-share-accent">
-              {player.backNumber}
+              {player.guest ? (
+                <Shirt isGuest isGoalkeeper={player.posKey === 'GK'} className="w-2.75 h-2.75 ml-auto" />
+              ) : (
+                player.backNumber
+              )}
             </span>
             <span className="grow min-w-0 truncate">{player.name}</span>
             <span className="shrink-0 text-[9px] text-share-muted">{getPositionGroup(player.posKey)}</span>

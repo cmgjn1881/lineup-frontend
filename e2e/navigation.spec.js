@@ -4,6 +4,14 @@ import { SAVED_FORMATION, button, fillQuarter, icons, login, mockApi, openFormat
 // 저장된 전술의 경기 일시는 한국 시각 2026.12.20 (일) 08:00입니다.
 test.use({ timezoneId: 'Asia/Seoul' });
 
+// 이름이 '라인업01'부터이고, 번호가 작을수록 최근에 만든 라인업입니다.
+const manyFormations = (count) =>
+  Array.from({ length: count }, (_, i) => ({
+    ...SAVED_FORMATION,
+    formationId: 1000 - i,
+    name: `라인업${String(i + 1).padStart(2, '0')}`,
+  }));
+
 const setNow = (page, time) => page.clock.setFixedTime(new Date(time));
 
 let calls;
@@ -37,15 +45,36 @@ test.describe('홈', () => {
     await expect(icons(page).nth(6)).toContainText('선수7');
   });
 
-  test('경기 중에는 남아 있고, 끝나면 경기가 없다고 안내한다', async ({ page }) => {
-    await setNow(page, '2026-12-20T10:00:00+09:00');
+  // 언제까지 보여줄지는 서버가 정합니다. (지금은 시작 1시간 전까지)
+  test('서버가 경기를 주면 당일에도 보여주고, 주지 않으면 경기가 없다고 안내한다', async ({ page }) => {
+    await setNow(page, '2026-12-20T06:30:00+09:00');
     await page.goto('/#/teams');
     await expect(page.getByText('D-DAY', { exact: true })).toBeVisible();
 
-    await setNow(page, '2026-12-20T12:00:00+09:00');
+    await setNow(page, '2026-12-20T07:30:00+09:00');
     await page.reload();
     await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
     await expect(page.getByText('D-DAY', { exact: true })).toBeHidden();
+  });
+
+  test('라인업 개수는 서버의 전체 개수를 보여주고, 전체 목록은 불러오지 않는다', async ({ page }) => {
+    const sizes = [];
+    page.on('request', (r) => r.url().includes('/formation/page') && sizes.push(new URL(r.url()).searchParams.get('size')));
+    await mockApi(page, { formations: manyFormations(23) });
+    await page.goto('/#/teams');
+    await expect(page.getByRole('link', { name: /FC테스트/ })).toContainText('라인업 23 · ');
+    await expect(page.getByRole('link', { name: /다른팀/ })).toContainText('라인업 0 · ');
+    expect(new Set(sizes)).toEqual(new Set(['1']));
+  });
+
+  test('경기가 있던 팀을 지우면 그 경기를 바로 치우고 다시 불러온다', async ({ page }) => {
+    await page.goto('/#/teams');
+    await expect(page.getByText('D-1', { exact: true })).toBeVisible();
+    await button(page, '편집').click();
+    await button(page, '팀 FC테스트 삭제').click();
+    await button(page, '삭제').click();
+    await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
+    await expect(page.getByText('D-1', { exact: true })).toBeHidden();
   });
 
   test('경기가 없으면 새 라인업과 가장 최근에 만든 라인업으로 갈 수 있다', async ({ page }) => {
@@ -71,8 +100,8 @@ test.describe('홈', () => {
     await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
     await expect(page.getByText('최근 만든 라인업')).toBeHidden();
 
-    await page.route('**/api/formation?*', (route) => route.fulfill({ status: 500, json: {} }));
-    const failed = page.waitForResponse('**/api/formation?*');
+    await page.route('**/api/formation/upcoming', (route) => route.fulfill({ status: 500, json: {} }));
+    const failed = page.waitForResponse('**/api/formation/upcoming');
     await page.reload();
     await failed;
     await expect(page.getByRole('link', { name: /다른팀/ })).toBeVisible();
@@ -80,12 +109,12 @@ test.describe('홈', () => {
     await expect(page.getByLabel('다가오는 경기를 불러오지 못함')).toBeVisible();
   });
 
-  test('모든 팀의 라인업을 받을 때까지 경기 자리를 비워 두고, 다시 불러올 때는 덮지 않는다', async ({ page }) => {
+  test('모든 응답을 받을 때까지 경기 자리를 비워 두고, 다시 불러올 때는 덮지 않는다', async ({ page }) => {
     const loading = page.getByLabel('다가오는 경기 로딩 중');
     const waiting = {};
-    await page.route(/\/api\/(teams|formation)\?/, async (route) => {
+    await page.route(/\/api\/(teams\?|formation\/page|formation\/upcoming)/, async (route) => {
       const url = new URL(route.request().url());
-      await new Promise((resolve) => (waiting[url.searchParams.get('teamId') ?? 'teams'] = resolve));
+      await new Promise((resolve) => (waiting[url.searchParams.get('teamId') ?? url.pathname.split('/').pop()] = resolve));
       return route.fallback();
     });
     const respond = async (key) => {
@@ -100,7 +129,9 @@ test.describe('홈', () => {
     await expect(page.getByRole('link', { name: /다른팀/ })).toBeVisible();
     await expect(loading).toBeVisible();
 
-    // 경기가 있는 팀이 먼저 와도 나머지 팀을 기다립니다.
+    // 경기가 먼저 와도 팀별 응답을 기다립니다.
+    await respond('upcoming');
+    await expect(loading).toBeVisible();
     await respond('1');
     await expect(loading).toBeVisible();
     await respond('2');
@@ -200,7 +231,7 @@ test.describe('라인업 선택 삭제', () => {
     expect(deletes()).toEqual([]);
     const request = page.waitForRequest((r) => r.method() === 'DELETE');
     await button(page, '삭제').click();
-    expect(new URL((await request).url()).searchParams.get('ids')).toBe('11,13');
+    expect(new URL((await request).url()).searchParams.get('ids')).toBe('13,11');
 
     await expect(page.getByText('라인업 2개를 삭제했습니다.')).toBeVisible();
     await expect(page.getByRole('heading', { name: '라인업 1' })).toBeVisible();
@@ -267,9 +298,95 @@ test.describe('라인업 선택 삭제', () => {
   });
 });
 
+test.describe('라인업 목록 페이지', () => {
+  const cards = (page) => page.getByRole('link', { name: /라인업\d\d/ });
+  const scrollToEnd = (page) => page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
+  let pages;
+
+  test.beforeEach(async ({ page }) => {
+    pages = [];
+    page.on('request', (request) => {
+      const { pathname, searchParams } = new URL(request.url());
+      if (pathname.endsWith('/formation/page')) pages.push(Number(searchParams.get('page')));
+    });
+    await mockApi(page, { formations: manyFormations(45) });
+    await page.goto('/#/teams/1');
+    await expect(cards(page)).toHaveCount(20);
+  });
+
+  test('20개씩, 아래로 내리면 이어서 불러온다', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: '라인업 45' })).toBeVisible();
+    expect(new Set(pages)).toEqual(new Set([0]));
+
+    await scrollToEnd(page);
+    await expect(cards(page)).toHaveCount(40);
+    await scrollToEnd(page);
+    await expect(cards(page)).toHaveCount(45);
+    await expect(cards(page).first()).toContainText('라인업01');
+    await expect(cards(page).last()).toContainText('라인업45');
+    await scrollToEnd(page);
+    expect(pages.filter((number) => number > 0)).toEqual([1, 2]);
+  });
+
+  test('다음 페이지에 이미 있는 라인업이 또 와도 한 번만 보여준다', async ({ page }) => {
+    // 그사이 다른 기기에서 하나를 만들어 순서가 한 칸 밀렸습니다.
+    const added = { ...SAVED_FORMATION, formationId: 2000, name: '라인업00' };
+    await mockApi(page, { formations: [added, ...manyFormations(45)] });
+    await scrollToEnd(page);
+    await expect(cards(page)).toHaveCount(39);
+    await expect(page.getByText('라인업20', { exact: true })).toHaveCount(1);
+  });
+
+  test('다음 페이지를 못 불러오면 보던 목록 아래에 다시 시도를 보여준다', async ({ page }) => {
+    await page.route('**/api/formation/page?*', (route) => route.fulfill({ status: 500, json: {} }));
+    await scrollToEnd(page);
+    await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
+    await expect(cards(page)).toHaveCount(20);
+
+    await page.unroute('**/api/formation/page?*');
+    await button(page, '다시 시도').click();
+    await expect(cards(page)).toHaveCount(40);
+    await expect(page.getByText('정보를 불러오지 못했어요')).toBeHidden();
+  });
+
+  test('모두 선택하면 아직 안 불러온 라인업까지 선택해 삭제한다', async ({ page }) => {
+    await button(page, '선택').click();
+    await button(page, '모두 선택').click();
+    await expect(button(page, '45개 삭제')).toBeEnabled();
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(45);
+    await expect(button(page, '모두 해제')).toBeVisible();
+
+    await button(page, '45개 삭제').click();
+    await button(page, '삭제').click();
+    await expect(page.getByText('첫 라인업을 만들어 보세요')).toBeVisible();
+  });
+
+  test('나머지를 못 불러오면 모두 선택하지 않고 알린다', async ({ page }) => {
+    await button(page, '선택').click();
+    await page.route('**/api/formation/page?*', (route) => route.fulfill({ status: 500, json: {} }));
+    await button(page, '모두 선택').click();
+    await expect(page.getByText('라인업을 모두 불러오지 못했습니다.')).toBeVisible();
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+    await expect(button(page, '모두 선택')).toBeEnabled();
+  });
+
+  test('삭제한 뒤에도 불러온 만큼 다시 보여주고, 빠진 자리는 뒤에서 채운다', async ({ page }) => {
+    await scrollToEnd(page);
+    await expect(cards(page)).toHaveCount(40);
+    await button(page, '선택').click();
+    await page.getByText('라인업30', { exact: true }).click();
+    await button(page, '1개 삭제').click();
+    await button(page, '삭제').click();
+
+    await expect(page.getByRole('heading', { name: '라인업 44' })).toBeVisible();
+    await expect(page.getByText('라인업30', { exact: true })).toBeHidden();
+    await expect(page.getByText('라인업41', { exact: true })).toBeVisible();
+  });
+});
+
 test.describe('라인업 불러오기 실패', () => {
   const failList = (page) =>
-    page.route('**/api/formation?teamId=*', (route) => route.fulfill({ status: 500, json: {} }));
+    page.route('**/api/formation/page?*', (route) => route.fulfill({ status: 500, json: {} }));
 
   test('안내와 다시 시도만 보여주고, 다시 시도하면 목록이 나온다', async ({ page }) => {
     await failList(page);
@@ -284,7 +401,7 @@ test.describe('라인업 불러오기 실패', () => {
     await button(page, '다시 시도').click();
     await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
 
-    await page.unroute('**/api/formation?teamId=*');
+    await page.unroute('**/api/formation/page?*');
     await button(page, '다시 시도').click();
     await expect(page.getByText('저장된 전술')).toBeVisible();
     await expect(page.getByText('정보를 불러오지 못했어요')).toBeHidden();
@@ -302,7 +419,7 @@ test.describe('라인업 불러오기 실패', () => {
     await expect(page.getByText('정보를 불러오지 못했어요')).toBeVisible();
     await expect(page.getByText('저장된 전술')).toBeVisible();
 
-    await page.unroute('**/api/formation?teamId=*');
+    await page.unroute('**/api/formation/page?*');
     await button(page, '다시 시도').click();
     await expect(page.getByText('첫 라인업을 만들어 보세요')).toBeVisible();
   });

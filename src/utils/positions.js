@@ -26,5 +26,8 @@ export const putMatchingFirst = (players, posKey) => {
   return [...players.filter(isMatching), ...players.filter((player) => !isMatching(player))];
 };
 
+// 등번호 순서로 정렬합니다. 등번호가 없는 용병은 뒤로 갑니다.
+export const compareNumbers = (a, b) => (a ?? Infinity) === (b ?? Infinity) ? 0 : (a ?? Infinity) - (b ?? Infinity);
+
 // 선수 배열의 sort()에 넘기는 비교 함수
 export const compareByPosition = (a, b) => getPositionOrder(a.position) - getPositionOrder(b.position);

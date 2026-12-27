@@ -131,6 +131,7 @@ export const useFormationDrag = (referees) => {
           dbPlayerId: p.playerId,
           name: p.playerName || playerInfo?.name || 'Unknown',
           backNumber: p.playerBackNumber || playerInfo?.backNumber,
+          guest: p.playerGuest ?? playerInfo?.guest ?? false,
           position: positionKey,
           posKey: positionKey,
           x: newX,
@@ -164,7 +165,8 @@ export const useFormationDrag = (referees) => {
                 ...p,
                 dbPlayerId: player.id || null,
                 name: player.name || 'PLAYER',
-                backNumber: player.backNumber || player.number || '+',
+                backNumber: player.guest ? undefined : player.backNumber || player.number || '+',
+                guest: !!player.guest,
                 //position: player.position, // 포지션은 변경하지 않음
                 posKey: p.posKey,
               }

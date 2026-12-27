@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { button, dragIcon, getSlots, icons, loadSavedFormation, login, mockApi, openFormation, quarterTab, swipe } from './helpers';
+import { PLAYERS, SAVED_FORMATION, button, dragIcon, getSlots, icons, loadSavedFormation, login, mockApi, openFormation, quarterTab, swipe } from './helpers';
 
 const CDM = 6;
 
@@ -117,6 +117,35 @@ test('쿼터마다 배정되지 않은 선수를 따로 보여준다', async ({ 
   await expect(list(page).getByText('모든 선수가 이 쿼터에 배정됐어요.')).toBeVisible();
   await quarterTab(page, 2).click();
   await expect(list(page).getByText('11명')).toBeVisible();
+});
+
+test('용병은 어디에서나 등번호 대신 조끼로 표시한다', async ({ page }) => {
+  const vests = (scope) => scope.getByRole('img', { name: '용병', exact: true });
+  const players = PLAYERS.map((p) => (p.playerId === 7 ? { ...p, number: undefined, guest: true } : p));
+  const placements = SAVED_FORMATION.placements.map((p) =>
+    p.playerId === 7 ? { ...p, playerBackNumber: undefined, playerGuest: true } : p
+  );
+  await mockApi(page, { players, formations: [{ ...SAVED_FORMATION, placements }] });
+  await page.reload();
+
+  // 새로 배정한 자리
+  await expect(vests(player(page, '선수7'))).toHaveCount(1);
+  await player(page, '선수7').click();
+  await icons(page).nth(CDM).click();
+  await expect(vests(icons(page).nth(CDM))).toHaveCount(1);
+  await expect(icons(page).nth(CDM)).not.toContainText('+');
+  await icons(page).nth(CDM).click();
+  await button(page, '내리기').click();
+  await expect(vests(icons(page).nth(CDM))).toHaveCount(0);
+
+  // 저장된 포메이션, 출전 현황, 공유 카드
+  await page.goto('/#/teams/1/formation/7');
+  await expect(vests(icons(page).nth(CDM))).toHaveCount(1);
+  await button(page, '출전 현황').click();
+  await expect(vests(page.getByRole('dialog', { name: '출전 현황' }))).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await button(page, '포메이션 공유').click();
+  await expect(vests(page.getByRole('dialog', { name: '라인업 공유' })).first()).toBeVisible();
 });
 
 test('출전 현황에 선수별 출전 쿼터를 보여준다', async ({ page }) => {
