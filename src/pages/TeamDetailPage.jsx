@@ -1,6 +1,6 @@
 // src/pages/TeamDetailPage.jsx
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -11,6 +11,7 @@ import Skeleton from '../components/common/Skeleton';
 import EmptyState from '../components/EmptyState';
 import FormationThumbnail from '../components/FormationThumbnail';
 import TeamBadge from '../components/TeamBadge';
+import { useFormationList } from '../hooks/useFormationList';
 import { formatShortDate, isUpcoming } from '../utils/matchInfo';
 
 // isSelecting이면 카드를 눌러 포메이션을 여는 대신 체크합니다.
@@ -98,52 +99,80 @@ const LoadError = ({ onRetry }) => (
   </p>
 );
 
+const PRELOAD_DISTANCE = '600px'; // 바닥에 닿기 전에 다음 페이지를 미리 불러옵니다.
+
+// 다음 페이지가 들어올 자리. 화면에 가까워지면 onReach를 부릅니다.
+// 불러온 뒤에도 여전히 가까우면 이어서 불러오도록, 부모가 불러올 때마다 key를 바꿔 새로 만듭니다.
+const NextPagePlaceholder = ({ onReach }) => {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && onReach(), {
+      root: ref.current.closest('main'), // 스크롤되는 영역
+      rootMargin: PRELOAD_DISTANCE,
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [onReach]);
+
+  return (
+    <>
+      <div ref={ref}>
+        <Skeleton className="aspect-2/3 rounded-control" />
+      </div>
+      <Skeleton className="aspect-2/3 rounded-control" />
+    </>
+  );
+};
+
 const TeamDetailPage = ({ team, teamId }) => {
   const api = useApiClient();
-  const [formations, setFormations] = useState(null); // 불러오기 전에는 null
+  const { formations, totalCount, loadId, hasNext, error, setError, reload, loadMore, loadAll } =
+    useFormationList(teamId);
   const [playerCount, setPlayerCount] = useState(null);
-  const [hasError, setHasError] = useState(false);
   const [isSelecting, setIsSelecting] = useState(false); // 삭제할 라인업을 고르는 중
   const [selectedIds, setSelectedIds] = useState([]);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isLoadingAll, setIsLoadingAll] = useState(false); // 모두 선택하려고 나머지를 불러오는 중
 
-  const fetchFormations = useCallback(async () => {
-    try {
-      const res = await api.getFormationList(teamId);
-      setFormations(res.data);
-      setHasError(false);
-    } catch (err) {
-      console.error('포메이션 목록 조회 실패:', err);
-      setHasError(true);
-    }
-  }, [api, teamId]);
-
-  const fetchAll = useCallback(() => {
-    fetchFormations();
+  const fetchPlayerCount = useCallback(() => {
     api
       .getTeamPlayers(teamId)
       .then((res) => setPlayerCount(res.data.length))
       .catch((err) => console.error('선수 목록 조회 실패:', err));
-  }, [api, teamId, fetchFormations]);
+  }, [api, teamId]);
 
-  useEffect(fetchAll, [fetchAll]);
+  useEffect(fetchPlayerCount, [fetchPlayerCount]);
 
   const handleRetry = () => {
-    setHasError(false);
-    fetchAll();
+    setError(null);
+    reload();
+    fetchPlayerCount();
   };
 
   // 이미 불러온 목록이 있으면 다시 불러오기에 실패해도 목록은 그대로 보여줍니다.
-  const isLoadFailed = hasError && formations === null;
+  const isLoadFailed = error === 'list' && formations === null;
   const hasFormations = formations?.length > 0;
 
   // 목록을 다시 불러온 뒤 없어진 라인업은 선택에서도 빠집니다.
   const selectedFormations = formations?.filter(({ formationId }) => selectedIds.includes(formationId)) ?? [];
 
-  const isAllSelected = hasFormations && selectedFormations.length === formations.length;
+  const isAllSelected = hasFormations && !hasNext && selectedFormations.length === formations.length;
+  const isBusy = isDeleting || isLoadingAll;
 
-  const toggleAll = () => setSelectedIds(isAllSelected ? [] : formations.map(({ formationId }) => formationId));
+  // 아직 불러오지 않은 라인업도 선택되도록 나머지를 먼저 불러옵니다.
+  const toggleAll = async () => {
+    if (isAllSelected) {
+      setSelectedIds([]);
+      return;
+    }
+    setIsLoadingAll(true);
+    const all = await loadAll();
+    setIsLoadingAll(false);
+    if (all) setSelectedIds(all.map(({ formationId }) => formationId));
+    else if (all === null) toast.error('라인업을 모두 불러오지 못했습니다.');
+  };
 
   const toggleSelecting = () => {
     setSelectedIds([]);
@@ -161,14 +190,14 @@ const TeamDetailPage = ({ team, teamId }) => {
 
     try {
       await api.deleteFormations(selectedFormations.map(({ formationId }) => formationId));
-      await fetchFormations();
+      await reload();
       toast.success(`라인업 ${selectedFormations.length}개를 삭제했습니다.`);
       setSelectedIds([]);
       setIsSelecting(false);
     } catch (err) {
       console.error('라인업 삭제 실패:', err);
       toast.error(err.response?.data?.message || '라인업을 삭제하지 못했습니다.');
-      await fetchFormations(); // 다른 기기에서 이미 지운 라인업 때문일 수 있습니다.
+      await reload(); // 다른 기기에서 이미 지운 라인업 때문일 수 있습니다.
     }
     setIsDeleting(false);
   };
@@ -199,15 +228,15 @@ const TeamDetailPage = ({ team, teamId }) => {
             formations?.length === 0 ? 'border-transparent' : 'border-line'
           }`}
         >
-          <h2 className="text-body font-semibold text-ink">라인업 {formations && formations.length}</h2>
+          <h2 className="text-body font-semibold text-ink">라인업 {totalCount}</h2>
           {hasFormations && (
             <div className="-mr-2 flex gap-1">
               {isSelecting && (
-                <ListButton onClick={toggleAll} disabled={isDeleting}>
+                <ListButton onClick={toggleAll} disabled={isBusy}>
                   {isAllSelected ? '모두 해제' : '모두 선택'}
                 </ListButton>
               )}
-              <ListButton onClick={toggleSelecting} disabled={isDeleting}>
+              <ListButton onClick={toggleSelecting} disabled={isBusy}>
                 {isSelecting ? '취소' : '선택'}
               </ListButton>
             </div>
@@ -215,7 +244,7 @@ const TeamDetailPage = ({ team, teamId }) => {
         </div>
       )}
 
-      {hasError && <LoadError onRetry={handleRetry} />}
+      {error === 'list' && <LoadError onRetry={handleRetry} />}
 
       {isLoadFailed ? null : formations === null ? (
         <div className="pt-4 grid grid-cols-2 gap-x-2.5 gap-y-4">
@@ -224,18 +253,22 @@ const TeamDetailPage = ({ team, teamId }) => {
           ))}
         </div>
       ) : hasFormations ? (
-        <div className="pt-4 grid grid-cols-2 gap-x-2.5 gap-y-4">
-          {formations.map((formation) => (
-            <FormationCard
-              key={formation.formationId}
-              formation={formation}
-              team={team}
-              isSelecting={isSelecting}
-              isSelected={isSelecting && selectedIds.includes(formation.formationId)}
-              onToggle={toggleSelected}
-            />
-          ))}
-        </div>
+        <>
+          <div className="pt-4 grid grid-cols-2 gap-x-2.5 gap-y-4">
+            {formations.map((formation) => (
+              <FormationCard
+                key={formation.formationId}
+                formation={formation}
+                team={team}
+                isSelecting={isSelecting}
+                isSelected={isSelecting && selectedIds.includes(formation.formationId)}
+                onToggle={toggleSelected}
+              />
+            ))}
+            {hasNext && !error && <NextPagePlaceholder key={loadId} onReach={loadMore} />}
+          </div>
+          {error === 'more' && <LoadError onRetry={() => setError(null)} />}
+        </>
       ) : (
         <EmptyState
           title="첫 라인업을 만들어 보세요"
@@ -249,7 +282,7 @@ const TeamDetailPage = ({ team, teamId }) => {
           <Button
             variant="danger"
             onClick={() => setIsConfirmOpen(true)}
-            disabled={selectedFormations.length === 0 || isDeleting}
+            disabled={selectedFormations.length === 0 || isBusy}
             className="w-full pointer-events-auto shadow-[0_6px_20px_rgba(0,0,0,0.5)] disabled:opacity-100 disabled:bg-surface-3 disabled:text-ink-3"
           >
             {isDeleting

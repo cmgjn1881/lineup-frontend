@@ -70,7 +70,8 @@ export const formatMatchDate = (matchAt) => `${formatMatchDay(matchAt)} ${format
 export const formatMatch = ({ matchAt, matchPlace }) =>
   [matchAt && formatMatchAt(matchAt), matchPlace].filter(Boolean).join(' · ');
 
-// 경기 중에도 라인업을 바로 열 수 있도록, 시작하고 3시간까지는 다가오는 경기로 봅니다.
+// 팀 화면의 '작성 중' 표시에 씁니다. 시작하고 3시간까지는 아직 끝나지 않은 경기로 봅니다.
+// 홈의 다가오는 경기는 서버가 고릅니다.
 const MATCH_DURATION_MS = 3 * 60 * 60 * 1000;
 
 export const isUpcoming = (matchAt) => !!matchAt && new Date(matchAt).getTime() + MATCH_DURATION_MS > Date.now();
@@ -82,17 +83,9 @@ export const getDDay = (matchAt) => {
   return days <= 0 ? 'D-DAY' : `D-${days}`;
 };
 
-const withTeam = (teams, formationsByTeam) =>
-  teams.flatMap((team) => (formationsByTeam[team.teamId] ?? []).map((formation) => ({ team, formation })));
-
-// 모든 팀의 포메이션 중 가장 최근에 만든 것을 찾습니다.
-export const findLatestFormation = (teams, formationsByTeam) =>
-  withTeam(teams, formationsByTeam).sort(
-    (a, b) => new Date(b.formation.createdAt) - new Date(a.formation.createdAt)
-  )[0];
-
-// 모든 팀의 포메이션 중 가장 가까운 경기를 찾습니다.
-export const findUpcomingMatch = (teams, formationsByTeam) =>
-  withTeam(teams, formationsByTeam)
-    .filter(({ formation }) => isUpcoming(formation.matchAt))
-    .sort((a, b) => new Date(a.formation.matchAt) - new Date(b.formation.matchAt))[0];
+// 팀별로 가장 최근에 만든 라인업 중 가장 최근 것을 찾습니다. summaries: { [teamId]: { latest } }
+export const findLatestFormation = (teams, summaries) =>
+  teams
+    .map((team) => ({ team, formation: summaries[team.teamId]?.latest }))
+    .filter(({ formation }) => formation)
+    .sort((a, b) => new Date(b.formation.createdAt) - new Date(a.formation.createdAt))[0];

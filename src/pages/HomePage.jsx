@@ -14,14 +14,16 @@ import TeamBadge from '../components/TeamBadge';
 import TeamNameModal from '../components/TeamNameModal';
 import UpcomingMatchCard from '../components/UpcomingMatchCard';
 import UpcomingMatchSkeleton from '../components/UpcomingMatchSkeleton';
-import { findLatestFormation, findUpcomingMatch } from '../utils/matchInfo';
+import { findLatestFormation } from '../utils/matchInfo';
 
 const MAX_TEAMS = 2; // 서버의 사용자당 팀 개수 제한과 같아야 합니다.
 
 const HomePage = () => {
   const api = useApiClient();
   const [teams, setTeams] = useState(null); // 불러오기 전에는 null
-  const [formationsByTeam, setFormationsByTeam] = useState(null); // { [teamId]: 라인업 목록, 실패하면 null }
+  const [upcoming, setUpcoming] = useState(); // 다가오는 경기. 불러오기 전에는 undefined, 없으면 null
+  const [isUpcomingFailed, setIsUpcomingFailed] = useState(false);
+  const [summaries, setSummaries] = useState({}); // { [teamId]: { count, latest } }
   const [error, setError] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -44,27 +46,32 @@ const HomePage = () => {
     fetchTeams();
   }, [fetchTeams]);
 
-  // 다가오는 경기와 라인업 개수를 보여주기 위해 팀별 포메이션을 불러옵니다.
-  // 카드가 중간에 바뀌지 않도록 모든 팀의 응답을 받은 뒤 한 번에 반영합니다.
+  // 다가오는 경기와, 팀별 라인업 개수·가장 최근 라인업을 불러옵니다.
+  // 카드가 중간에 바뀌지 않도록 모든 응답을 받은 뒤 한 번에 반영합니다.
   useEffect(() => {
     if (!teams?.length) return;
 
     let ignore = false;
-    const fetchFormations = async () => {
-      const results = await Promise.allSettled(teams.map(({ teamId }) => api.getFormationList(teamId)));
+    const fetchMatches = async () => {
+      const [match, ...pages] = await Promise.allSettled([
+        api.getUpcomingFormation(),
+        ...teams.map(({ teamId }) => api.getFormationPage(teamId, { size: 1 })),
+      ]);
       if (ignore) return;
 
-      setFormationsByTeam((prev) =>
+      [match, ...pages].forEach(({ reason }) => reason && console.error('경기 정보 조회 실패:', reason));
+      if (match.value) setUpcoming(match.value.data || null);
+      setIsUpcomingFailed(!match.value);
+      setSummaries((prev) =>
         Object.fromEntries(
-          results.map(({ value, reason }, index) => {
-            const { teamId } = teams[index];
-            if (reason) console.error('포메이션 목록 조회 실패:', reason);
-            return [teamId, value?.data ?? prev?.[teamId] ?? null];
+          teams.map(({ teamId }, index) => {
+            const data = pages[index].value?.data;
+            return [teamId, data ? { count: data.totalCount, latest: data.content[0] } : prev?.[teamId]];
           })
         )
       );
     };
-    fetchFormations();
+    fetchMatches();
 
     return () => {
       ignore = true;
@@ -90,6 +97,7 @@ const HomePage = () => {
 
     try {
       await api.deleteTeam(teamId);
+      setUpcoming((prev) => (prev?.teamId === teamId ? undefined : prev)); // 지운 팀의 경기는 다시 불러옵니다.
       toast.success(`팀 '${name}'이(가) 성공적으로 삭제되었습니다.`);
       fetchTeams();
     } catch (err) {
@@ -99,21 +107,21 @@ const HomePage = () => {
 
   const canAddTeam = teams !== null && teams.length < MAX_TEAMS;
   const hasNoTeam = teams?.length === 0 && !error;
-  const isMatchLoading = teams === null || (teams.length > 0 && formationsByTeam === null);
-  const upcoming = findUpcomingMatch(teams ?? [], formationsByTeam ?? {});
-  const latest = findLatestFormation(teams ?? [], formationsByTeam ?? {});
-  // 불러오지 못한 팀이 있으면 경기가 없다고 단정하지 않습니다.
-  const isMatchFailed = !upcoming && !!teams?.some(({ teamId }) => formationsByTeam?.[teamId] === null);
+  const latest = findLatestFormation(teams ?? [], summaries);
+  const hasNoMatchInfo = teams === null || (teams.length > 0 && upcoming === undefined);
 
   return (
     <div className="px-4.5 pb-6">
-      {isMatchLoading || isMatchFailed ? (
-        <UpcomingMatchSkeleton isStill={isMatchFailed} />
+      {hasNoMatchInfo ? (
+        <UpcomingMatchSkeleton isStill={isUpcomingFailed} />
       ) : teams.length > 0 && (
         <section>
           <h2 className="mt-3 mb-3 text-title font-bold text-ink">다가오는 경기</h2>
           {upcoming ? (
-            <UpcomingMatchCard formation={upcoming.formation} team={upcoming.team} />
+            <UpcomingMatchCard
+              formation={upcoming}
+              team={{ teamId: upcoming.teamId, name: upcoming.teamName }}
+            />
           ) : (
             <NoMatchCard team={latest?.team ?? teams[0]} latest={latest} />
           )}
@@ -167,7 +175,7 @@ const HomePage = () => {
                   <div className="min-w-0">
                     <p className="text-body font-semibold text-ink truncate">{team.name}</p>
                     <p className="mt-0.5 text-label text-ink-3">
-                      {formationsByTeam?.[team.teamId] && `라인업 ${formationsByTeam[team.teamId].length} · `}
+                      {summaries[team.teamId] && `라인업 ${summaries[team.teamId].count} · `}
                       {team.createdAt.substring(0, 10).replaceAll('-', '.')} 생성
                     </p>
                   </div>

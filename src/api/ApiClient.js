@@ -6,6 +6,7 @@ import { AuthContext } from '../context/AuthContextDefinition';
 
 export const RENDER_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 export const API_BASE_URL = `${RENDER_BASE_URL}/api`;
+export const FORMATION_PAGE_SIZE = 20; // 팀당 라인업이 최대 100개라 요청은 5번 이내입니다. (서버 허용: 1~50)
 
 export class ApiClient {
   // 💡 [수정] 생성자에서 authContext 전체 대신 setTokens와 logout 함수만 받습니다.
@@ -133,7 +134,11 @@ export class ApiClient {
   updateFormation = (formationId, formationData) => this.client.put(`/formation/${formationId}`, formationData);
   // 하나라도 삭제할 수 없으면 서버는 아무것도 삭제하지 않고 400으로 응답합니다.
   deleteFormations = (formationIds) => this.client.delete(`/formation`, { params: { ids: formationIds.join(',') } });
-  getFormationList = (teamId) => this.client.get(`/formation`, { params: { teamId, sort: 'createdAt' } });
+  // 최근에 만든 순서. 응답: { content, page, size, hasNext, totalCount }
+  getFormationPage = (teamId, { page = 0, size = FORMATION_PAGE_SIZE } = {}) =>
+    this.client.get(`/formation/page`, { params: { teamId, page, size, sort: 'createdAt' } });
+  // 모든 팀에서 가장 가까운 경기 하나(teamId, teamName 포함). 없으면 204로 응답해 본문이 비어 있습니다.
+  getUpcomingFormation = () => this.client.get(`/formation/upcoming`);
   getFormationDetail = (formationId) => this.client.get(`/formation/${formationId}`);
 
   // 💡 [수정] 소셜 로그인 API
