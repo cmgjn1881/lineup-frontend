@@ -1,7 +1,6 @@
 // src/hooks/useFormationDrag.js
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-// 💡 constants는 FormationPage와 동일한 경로에서 import해야 합니다.
 import { SLOT_ZONES_BOUNDS, calculateInitialFormation, findZoneKeyByCoordinates } from '../utils/formationConstants';
 
 const DRAG_THRESHOLD_PX = 3; // 이 거리보다 많이 움직여야 드래그로 봅니다.
@@ -46,7 +45,6 @@ const createSnapshot = (formationsByQuarter, referees) =>
 const EMPTY_SNAPSHOT = createSnapshot({}, {});
 
 export const useFormationDrag = (referees) => {
-  // 1. 상태 및 Ref 정의
   const [initialFormation] = useState(calculateInitialFormation);
   const [formationsByQuarter, setFormationsByQuarter] = useState({
     1: calculateInitialFormation(),
@@ -73,45 +71,39 @@ export const useFormationDrag = (referees) => {
     setSavedSnapshot(currentSnapshot);
   }, [currentSnapshot]);
 
-  // ⭐️ [개선 제안] 쿼터 변경 및 자동 생성 로직
+  // 쿼터를 바꿉니다. 처음 여는 쿼터이면 기본 배치를 만듭니다.
   const handleQuarterChange = useCallback((quarter) => {
     setFormationsByQuarter((prev) => {
-      // 만약 클릭한 쿼터에 아직 포메이션 데이터가 없다면,
-      // 초기 포메이션을 생성하여 추가합니다.
       if (!prev[quarter]) {
         return { ...prev, [quarter]: calculateInitialFormation() };
       }
-      return prev; // 이미 데이터가 있으면 상태를 변경하지 않습니다.
+      return prev;
     });
-    setActiveQuarter(quarter); // 활성 쿼터를 변경합니다.
+    setActiveQuarter(quarter);
   }, []);
 
   useEffect(() => {
     formationRef.current = formationsByQuarter[activeQuarter] || [];
   }, [formationsByQuarter, activeQuarter]);
 
-  // [핵심 추가] 외부에서 포메이션 데이터를 받아 상태를 업데이트하는 함수
+  // 서버에 저장된 배치를 경기장에 엽니다.
   const loadFormation = useCallback(
     (loadedPlacements, allPlayers, loadedReferees) => {
-      // 1. 쿼터별로 그룹화할 객체 초기화
       const newFormationsByQuarter = {};
 
-      // 2. 서버에서 받은 placements 배열을 순회
       loadedPlacements.forEach((p) => {
-        const quarter = p.quarter; // 백엔드 데이터의 quarter 필드 사용
+        const { quarter } = p;
         const playerInfo = allPlayers.find((player) => player.id === p.playerId);
 
-        // 3. 해당 쿼터의 배열이 없으면 새로 생성
         if (!newFormationsByQuarter[quarter]) {
           newFormationsByQuarter[quarter] = [];
         }
 
-        // [수정] 서버 좌표(0-1000)를 경기장 좌표(0-100)로 먼저 변환합니다.
+        // 서버 좌표(0-1000)를 경기장 좌표(0-100)로 바꿉니다.
         const newX = p.coordX / 10;
         const newY = p.coordY / 10;
 
-        // [수정] 서버 데이터(p)와 선수 정보(playerInfo)를 조합하여 상태 객체를 만듭니다.
-        const positionKey = findZoneKeyByCoordinates(newX, newY); // 변환된 좌표로 포지션을 찾습니다.
+        const positionKey = findZoneKeyByCoordinates(newX, newY);
         newFormationsByQuarter[quarter].push({
           id: newFormationsByQuarter[quarter].length + 1,
           dbPlayerId: p.playerId,
@@ -125,13 +117,12 @@ export const useFormationDrag = (referees) => {
         });
       });
 
-      // 5. 그룹화된 객체로 상태 업데이트
       setFormationsByQuarter(newFormationsByQuarter);
 
       // 불러온 상태를 저장된 상태로 기록하여, 이후 변경 사항만 감지합니다.
       setSavedSnapshot(createSnapshot(newFormationsByQuarter, loadedReferees));
 
-      // 6. 불러온 후 첫 번째 쿼터를 활성화
+      // 저장된 첫 쿼터부터 보여줍니다.
       const firstQuarter = Object.keys(newFormationsByQuarter)[0] || 1;
       setActiveQuarter(parseInt(firstQuarter));
     },
@@ -153,8 +144,6 @@ export const useFormationDrag = (referees) => {
                 name: player.name || 'PLAYER',
                 backNumber: player.guest ? undefined : player.backNumber || player.number || '+',
                 guest: !!player.guest,
-                //position: player.position, // 포지션은 변경하지 않음
-                posKey: p.posKey,
               }
             : p
         ),
@@ -163,17 +152,16 @@ export const useFormationDrag = (referees) => {
     [activeQuarter]
   );
 
-  // [추가] 선수 위치 교환 로직 (handlePlayerSwap)
+  // 끌던 선수와 놓은 자리의 선수를 서로 바꿉니다.
   const handlePlayerSwap = useCallback(
     (draggedPlayerId, targetPlayerId, targetPosKey, originalPosKey, draggedPlayerInitialPos) => {
       setFormationsByQuarter((prev) => {
         const formationToUpdate = prev[activeQuarter];
-        if (!formationToUpdate) return prev; // 안전장치
+        if (!formationToUpdate) return prev;
 
         const draggedPlayer = formationToUpdate.find((p) => p.id === draggedPlayerId);
         const targetPlayer = formationToUpdate.find((p) => p.id === targetPlayerId);
 
-        // [핵심 안전성 체크] 유효성 검사
         if (!draggedPlayer || !targetPlayer || !targetPosKey || !originalPosKey || typeof targetPlayer.x !== 'number') {
           return prev;
         }
@@ -189,7 +177,7 @@ export const useFormationDrag = (referees) => {
             };
           }
           if (player.id === targetPlayerId) {
-            const origZone = SLOT_ZONES_BOUNDS[originalPosKey]; // SLOT_ZONES_BOUNDS 참조
+            const origZone = SLOT_ZONES_BOUNDS[originalPosKey];
 
             if (!origZone) return player;
 
@@ -223,22 +211,19 @@ export const useFormationDrag = (referees) => {
     [activeQuarter]
   );
 
-  // [핵심] 마우스 이동 감지 핸들러 (handleMouseMove)
   const handleMouseMove = useCallback(
     (e) => {
       const currentDraggingId = draggingIdRef.current;
       if (!currentDraggingId || !pitchRef) return;
 
-      // [핵심 수정] 드래그 중 스크롤 방지 로직 강화
-      // 이벤트가 취소 가능할 때만 preventDefault를 호출하여 오류를 방지하고, 스크롤을 확실하게 막습니다.
+      // 끄는 동안 화면이 스크롤되지 않게 합니다.
       if (e.cancelable) {
         e.preventDefault();
       }
 
       const point = getClientPoint(e);
 
-      // [추가] 드래그 임계값(threshold) 로직
-      // 사용자가 선수를 잡고 일정 거리 이상 움직였을 때만 드래그로 간주합니다.
+      // 일정 거리 이상 움직였을 때만 드래그로 봅니다.
       if (!isDraggingRef.current) {
         const startPos = startPositionRef.current;
         if (startPos) {
@@ -247,7 +232,6 @@ export const useFormationDrag = (referees) => {
           if (dx > DRAG_THRESHOLD_PX || dy > DRAG_THRESHOLD_PX) {
             isDraggingRef.current = true;
           } else {
-            // 임계값 미만이면 아무것도 하지 않음 (스크롤 허용)
             return;
           }
         }
@@ -258,25 +242,22 @@ export const useFormationDrag = (referees) => {
     [pitchRef, updatePlayer]
   );
 
-  // [핵심] 드래그 종료/드롭 처리 핸들러 (handleMouseUp)
+  // 드래그를 마치면 놓은 위치에 따라 옮기거나, 자리를 바꾸거나, 되돌립니다.
   const handleMouseUp = useCallback(
     (event) => {
       const finalDraggingId = draggingIdRef.current;
       const initialPosition = startPositionRef.current;
       const wasDragging = isDraggingRef.current;
 
-      // 1. 드래그 종료 상태 업데이트 (클린업 시작)
       setDraggingId(null);
       draggingIdRef.current = null;
       startPositionRef.current = null;
 
-      // [핵심 수정] isDraggingRef.current를 즉시 false로 바꾸면, 뒤이어 발생하는 click 이벤트에서
-      // 드래그 여부를 판단할 수 없습니다. setTimeout으로 초기화를 지연시켜 이 문제를 해결합니다.
+      // 뒤이어 발생하는 click에서 드래그였는지 알 수 있도록(isDragClick) 조금 늦게 초기화합니다.
       setTimeout(() => {
         isDraggingRef.current = false;
       }, 0);
 
-      // 2. [필수] 전역 이벤트 리스너 제거
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
       window.removeEventListener('touchmove', handleMouseMove);
@@ -296,7 +277,6 @@ export const useFormationDrag = (referees) => {
         return;
       }
 
-      // 3. 드롭 위치와 구역 계산
       const drop = toPitchPosition(getClientPoint(event), pitchRef);
       const targetPosKey = findZoneKeyByCoordinates(drop.x, drop.y);
       const originalPosKey = findZoneKeyByCoordinates(initialPosition.x, initialPosition.y);
@@ -309,7 +289,7 @@ export const useFormationDrag = (referees) => {
 
       const otherPlayers = formationRef.current.filter((player) => player.id !== finalDraggingId);
 
-      // 4. 다른 선수 아이콘 위에 놓으면 자리를 바꿉니다.
+      // 다른 선수 아이콘 위에 놓으면 자리를 바꿉니다.
       const overlappingPlayer = otherPlayers.find(
         (player) =>
           player.position !== 'GK' &&
@@ -321,7 +301,7 @@ export const useFormationDrag = (referees) => {
         return;
       }
 
-      // 5. 구역에 이미 선수가 있으면 자리를 바꾸고, 비어 있으면 그 위치로 옮깁니다.
+      // 구역에 이미 선수가 있으면 자리를 바꾸고, 비어 있으면 그 위치로 옮깁니다.
       const occupyingPlayer = otherPlayers.find((player) => player.posKey === targetPosKey);
       if (!occupyingPlayer) {
         updatePlayer(finalDraggingId, { ...drop, position: targetPosKey, posKey: targetPosKey });
@@ -334,7 +314,6 @@ export const useFormationDrag = (referees) => {
     [handleMouseMove, pitchRef, handlePlayerSwap, updatePlayer]
   );
 
-  // [핵심] 드래그 시작 핸들러 (handleMouseDown)
   const handleMouseDown = useCallback(
     (e, id) => {
       const playerToDrag = formationRef.current.find((p) => p.id === id);
@@ -350,7 +329,7 @@ export const useFormationDrag = (referees) => {
       setDraggingId(id);
       draggingIdRef.current = id;
 
-      // 리스너 등록
+      // 손가락이나 마우스가 선수 밖으로 나가도 따라오도록 window에서 듣습니다.
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
       window.addEventListener('touchmove', handleMouseMove, { passive: false });
@@ -360,7 +339,7 @@ export const useFormationDrag = (referees) => {
     [handleMouseMove, handleMouseUp]
   );
 
-  // [클린업] 컴포넌트 언마운트 시 전역 이벤트 리스너 정리
+  // 끌던 중에 화면을 떠나면 더 듣지 않습니다.
   useEffect(() => {
     const handleMove = handleMouseMove;
     return () => {
@@ -369,10 +348,10 @@ export const useFormationDrag = (referees) => {
     };
   }, [handleMouseMove]);
 
-  // [리셋 함수] 초기 포메이션 상태로 되돌립니다.
+  // 1쿼터의 기본 배치만 있는 처음 상태로 되돌립니다.
   const resetFormation = useCallback(() => {
-    setFormationsByQuarter({ 1: initialFormation }); // 1쿼터만 있는 초기 객체로 리셋
-    setActiveQuarter(1); // 활성 쿼터도 1로 리셋
+    setFormationsByQuarter({ 1: initialFormation });
+    setActiveQuarter(1);
     setSavedSnapshot(EMPTY_SNAPSHOT);
   }, [initialFormation]);
 

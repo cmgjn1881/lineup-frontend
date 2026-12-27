@@ -151,7 +151,6 @@ export const useFormationManager = ({
     setNewFormationName,
     newMatch,
     setNewMatch,
-    editingFormationId,
     currentFormationName,
     currentMatch,
     isLoadingFormation,

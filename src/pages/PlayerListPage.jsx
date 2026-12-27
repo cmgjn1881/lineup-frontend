@@ -94,26 +94,24 @@ const PlayerListPage = ({ teamId }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // 🔑 [핵심 상태] 등록/수정/삭제 공통 상태
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  // 🔑 추가·수정 시트의 열림/닫힘 상태
+  // 추가·수정 시트
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const [editingPlayer, setEditingPlayer] = useState(null); // 수정 중인 선수 ID
+  const [editingPlayer, setEditingPlayer] = useState(null); // 수정 중인 선수. 추가할 때는 null
 
   const [playersToDelete, setPlayersToDelete] = useState([]); // 삭제할지 확인 중인 선수
   const [isSelecting, setIsSelecting] = useState(false); // 삭제할 선수를 고르는 중
   const [selectedIds, setSelectedIds] = useState([]);
 
-  // 💡 팀 목록 조회 로직 (유지)
   const fetchPlayers = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const res = await api.getTeamPlayers(teamId);
-      // 💡 [수정] API 응답 데이터의 'number' 속성을 'backNumber'로 매핑하여 데이터 일관성을 맞춥니다.
+      // 서버는 요청에서 backNumber, 응답에서 number를 씁니다. 화면에서는 backNumber로 맞춥니다.
       const playersWithConsistentData = res.data.map((player) => ({
         ...player,
         backNumber: player.number,
@@ -126,33 +124,27 @@ const PlayerListPage = ({ teamId }) => {
     }
   }, [api, teamId]);
 
-  // 💡 [핵심] 등록 및 수정 공통 처리 함수
   const handleFormSubmit = async (formData) => {
     setFormError('');
     setIsSubmitting(true);
 
-    // API 요청 바디 형태 조정
     const playerPayload = {
       name: formData.name,
       position: formData.position.toUpperCase(),
       backNumber: formData.backNumber, // 용병은 undefined라 요청에서 빠집니다.
     };
 
-    // 💡 [수정] editingPlayer 객체의 'id' 대신 'playerId'를 사용합니다.
     const playerId = editingPlayer?.playerId;
 
     try {
       if (playerId) {
-        // 🔑 수정 API 호출
         await api.updatePlayer(teamId, playerId, playerPayload);
         toast.success(`${formData.name} 선수가 수정되었습니다.`);
       } else {
-        // 🔑 등록 API 호출
         await api.createPlayer(teamId, { ...playerPayload, guest: formData.guest });
         toast.success(`${formData.name} 선수가 등록되었습니다.`);
       }
 
-      // 성공 후 폼 닫기 및 목록 새로고침
       handleFormCancel();
       fetchPlayers();
     } catch (err) {
@@ -191,28 +183,24 @@ const PlayerListPage = ({ teamId }) => {
   const togglePlayer = (playerId) =>
     setSelectedIds((prev) => (prev.includes(playerId) ? prev.filter((id) => id !== playerId) : [...prev, playerId]));
 
-  // 수정 버튼 클릭 시
   const handleEditClick = (player) => {
-    setEditingPlayer(player); // 수정 모드 + 선수 정보 전달
+    setEditingPlayer(player);
     setFormError('');
     setIsSheetOpen(true);
   };
 
-  // 등록 버튼 클릭 시
   const handleCreateClick = () => {
-    setEditingPlayer(null); // 등록 모드
+    setEditingPlayer(null);
     setFormError('');
     setIsSheetOpen(true);
   };
 
-  // 폼 닫기 공통 함수 (등록/수정 취소 시 호출)
   const handleFormCancel = () => {
     setIsSheetOpen(false);
     setEditingPlayer(null);
     setFormError('');
   };
 
-  // ... (useEffect 유지) ...
   useEffect(() => {
     if (teamId) {
       fetchPlayers();

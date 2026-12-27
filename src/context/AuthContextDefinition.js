@@ -1,14 +1,6 @@
-// src/context/AuthContextDefinition.js (새 파일)
+// src/context/AuthContextDefinition.js
+
 import { createContext } from 'react';
 
-// Context의 기본값 정의 (Fast Refresh와 무관하지만 분리)
-export const AuthContext = createContext({
-  api: null,
-  isAuthenticated: false,
-  userEmail: null,
-  userName: null,
-  isSocial: false,
-  accessToken: null,
-  refreshToken: null,
-  logout: () => {},
-});
+// 컴포넌트와 같은 파일에 두면 Fast Refresh가 동작하지 않아 분리합니다. 값은 AuthContext.jsx의 AuthProvider가 채웁니다.
+export const AuthContext = createContext(null);

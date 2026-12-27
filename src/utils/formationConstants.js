@@ -43,7 +43,7 @@ export const SLOT_ZONES_BOUNDS = {
   RF: { minX: 60, maxX: 76, minY: 15, maxY: 29, centerX: 68, centerY: 22 }, // Right Forward
 };
 
-// 💡 [추가] 좌표를 기반으로 해당 ZONE의 posKey를 찾는 함수 (사각형 경계 체크)
+// 좌표가 들어 있는 구역의 posKey를 찾습니다. 어느 구역에도 없으면 null입니다.
 export const findZoneKeyByCoordinates = (dropX, dropY) => {
   for (const [posKey, bounds] of Object.entries(SLOT_ZONES_BOUNDS)) {
     const isXInBound = dropX >= bounds.minX && dropX <= bounds.maxX;
@@ -57,7 +57,7 @@ export const findZoneKeyByCoordinates = (dropX, dropY) => {
 };
 
 // 4-3-3 포메이션에 해당하는 11개 포지션 키만 선택하여 중심 좌표를 사용
-export const POSITIONS = {
+const POSITIONS = {
   GK: [SLOT_ZONES_BOUNDS.GK.centerY, SLOT_ZONES_BOUNDS.GK.centerX],
 
   // 4백 (DF Line)
@@ -77,8 +77,8 @@ export const POSITIONS = {
   LW: [SLOT_ZONES_BOUNDS.LW.centerY, SLOT_ZONES_BOUNDS.LW.centerX],
 };
 
-// 💡 임시 선수 데이터 (초기 상태 정의용)
-export const DEFAULT_PLAYERS = [
+// 아직 선수를 배정하지 않은 자리
+const DEFAULT_PLAYERS = [
   { name: 'PLAYER', position: 'GK', backNumber: '+', posKey: 'GK' },
   { name: 'PLAYER', position: 'RB', backNumber: '+', posKey: 'RB' },
   { name: 'PLAYER', position: 'RCB', backNumber: '+', posKey: 'RCB' },
@@ -92,7 +92,7 @@ export const DEFAULT_PLAYERS = [
   { name: 'PLAYER', position: 'LW', backNumber: '+', posKey: 'LW' },
 ];
 
-// 🔑 [도우미 함수] 초기 포메이션 데이터 준비
+// 선수를 배정하지 않은 4-3-3 배치를 만듭니다.
 export const calculateInitialFormation = () => {
   return DEFAULT_PLAYERS.map((player, index) => {
     const [y, x] = POSITIONS[player.posKey];
