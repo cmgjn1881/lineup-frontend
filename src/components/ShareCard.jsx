@@ -1,7 +1,8 @@
 import React from 'react';
 import PitchField from './PitchField';
 import Shirt from './Shirt';
-import { compareNumbers, getPositionGroup } from '../utils/positions';
+import { POSITION_GROUPS, compareNumbers, getPositionGroup } from '../utils/positions';
+import { QUARTERS } from '../utils/quarters';
 
 // 카드는 항상 이 크기로 그리고, 화면에서는 바깥 요소가 확대·축소합니다. 그래서 기기와 상관없이 같은 이미지가 나옵니다.
 export const CARD_WIDTH = 304;
@@ -48,9 +49,8 @@ const Card = ({ ref, teamName, matchDate, title, subtitle, children }) => (
   </div>
 );
 
-const ORDER = ['GK', 'DF', 'MF', 'FW'];
 const byPosition = (a, b) =>
-  ORDER.indexOf(getPositionGroup(a.posKey)) - ORDER.indexOf(getPositionGroup(b.posKey)) ||
+  POSITION_GROUPS.indexOf(getPositionGroup(a.posKey)) - POSITION_GROUPS.indexOf(getPositionGroup(b.posKey)) ||
   compareNumbers(a.backNumber, b.backNumber);
 
 // 한 쿼터의 선발 명단. players는 자리에 배정된 선수입니다.
@@ -90,7 +90,7 @@ export const QuarterCard = ({ quarter, players, referee, opponent, place, ...car
 export const AllQuartersCard = ({ playersByQuarter, opponent, place, ...card }) => (
   <Card {...card} title="LINE UP" subtitle={[opponent && `vs ${opponent}`, place].filter(Boolean).join(' · ')}>
     <div className="grow min-h-0 px-3.5 pb-3 grid grid-cols-2 grid-rows-2 gap-x-3 gap-y-2">
-      {[1, 2, 3, 4].map((quarter) => (
+      {QUARTERS.map((quarter) => (
         <div key={quarter} className="min-h-0 flex flex-col">
           <span className="font-number text-[13px] leading-4 font-bold text-share-accent">{quarter}Q</span>
           <div className="grow min-h-0">

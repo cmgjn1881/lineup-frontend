@@ -3,9 +3,8 @@ import { Check, Loader2 } from 'lucide-react';
 import BottomSheet from './common/BottomSheet';
 import Button from './common/Button';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
-import { getPositionGroup } from '../utils/positions';
+import { POSITION_GROUPS, getPositionGroup } from '../utils/positions';
 
-const POSITIONS = ['GK', 'DF', 'MF', 'FW'];
 const NAME_MAX_LENGTH = 50; // 서버의 저장 한도
 const LABEL_CLASS = 'block mb-1 text-xs text-ink-3';
 // 글자가 16px보다 작으면 iPhone에서 입력할 때 화면이 확대됩니다.
@@ -108,7 +107,7 @@ const PlayerSheet = ({ player, onClose, onSubmit, isSubmitting, error }) => {
             포지션
           </span>
           <div className="p-0.75 grid grid-cols-4 gap-0.5 rounded-small bg-surface-2">
-            {POSITIONS.map((item) => {
+            {POSITION_GROUPS.map((item) => {
               const isSelected = getPositionGroup(position) === item;
               return (
                 <button

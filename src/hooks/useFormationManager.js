@@ -3,6 +3,7 @@
 import { useState, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { EMPTY_MATCH, toMatchForm, toMatchPayload } from '../utils/matchInfo';
+import { EMPTY_REFEREES } from '../utils/quarters';
 
 export const useFormationManager = ({
   api,
@@ -117,7 +118,7 @@ export const useFormationManager = ({
       try {
         const response = await api.getFormationDetail(formationId);
         const detailedFormation = response.data;
-        const loadedReferees = { 1: '', 2: '', 3: '', 4: '', ...detailedFormation.referees };
+        const loadedReferees = { ...EMPTY_REFEREES, ...detailedFormation.referees };
         loadFormation(detailedFormation.placements, teamPlayers, loadedReferees);
         setReferees(loadedReferees);
 

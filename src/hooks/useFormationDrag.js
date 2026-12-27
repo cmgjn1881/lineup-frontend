@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { SLOT_ZONES_BOUNDS, calculateInitialFormation, findZoneKeyByCoordinates } from '../utils/formationConstants';
+import { QUARTERS } from '../utils/quarters';
 
 const DRAG_THRESHOLD_PX = 3; // 이 거리보다 많이 움직여야 드래그로 봅니다.
 const SWAP_THRESHOLD = 5; // 이 거리(%) 안에 다른 선수가 있으면 자리를 바꿉니다.
@@ -39,7 +40,7 @@ const createSnapshot = (formationsByQuarter, referees) =>
     quarters: Object.entries(formationsByQuarter)
       .map(([quarter, formation]) => [quarter, serializeQuarter(formation)])
       .filter(([, serialized]) => serialized !== DEFAULT_QUARTER),
-    referees: [1, 2, 3, 4].map((quarter) => (referees[quarter] || '').trim()),
+    referees: QUARTERS.map((quarter) => (referees[quarter] || '').trim()),
   });
 
 const EMPTY_SNAPSHOT = createSnapshot({}, {});

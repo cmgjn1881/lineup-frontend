@@ -2,11 +2,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
-import Button from '../components/common/Button';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import DeleteSelectedButton from '../components/common/DeleteSelectedButton';
+import FloatingBar from '../components/common/FloatingBar';
+import LoadError from '../components/common/LoadError';
+import SelectableItem from '../components/common/SelectableItem';
 import { ShimmerLine } from '../components/common/Shimmer';
 import EmptyState from '../components/EmptyState';
 import FormationCardSkeleton from '../components/FormationCardSkeleton';
@@ -14,6 +17,7 @@ import FormationListSkeleton from '../components/FormationListSkeleton';
 import FormationThumbnail from '../components/FormationThumbnail';
 import TeamBadge from '../components/TeamBadge';
 import { useFormationList } from '../hooks/useFormationList';
+import { useSelection } from '../hooks/useSelection';
 import { formatShortDate, isUpcoming } from '../utils/matchInfo';
 
 // isSelecting이면 카드를 눌러 포메이션을 여는 대신 체크합니다.
@@ -52,24 +56,16 @@ const FormationCard = ({ formation, team, isSelecting, isSelected, onToggle }) =
 
   if (isSelecting) {
     return (
-      <label className="relative block min-w-0 cursor-pointer select-none">
-        <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={() => onToggle(formationId)}
-          aria-label={`${name} 선택`}
-          className="peer sr-only"
-        />
+      <SelectableItem
+        name={name}
+        isSelected={isSelected}
+        onToggle={() => onToggle(formationId)}
+        className="relative block min-w-0"
+        checkClassName="absolute left-2 top-2 size-6.5 *:size-4.5"
+        uncheckedClassName="border-white/80 bg-black/50"
+      >
         {content}
-        <span
-          aria-hidden="true"
-          className={`absolute left-2 top-2 size-6.5 grid place-items-center rounded-small border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-text ${
-            isSelected ? 'border-accent bg-accent text-white' : 'border-white/80 bg-black/50'
-          }`}
-        >
-          {isSelected && <Check className="w-4.5 h-4.5" strokeWidth={3} />}
-        </span>
-      </label>
+      </SelectableItem>
     );
   }
 
@@ -90,15 +86,6 @@ const ListButton = (props) => (
     {...props}
     className="h-11 px-2 text-sm font-semibold text-ink-2 hover:text-ink disabled:opacity-40"
   />
-);
-
-const LoadError = ({ onRetry }) => (
-  <p role="alert" className="pt-11.5 pb-7 text-center text-sm text-ink-2">
-    정보를 불러오지 못했어요
-    <button type="button" onClick={onRetry} className="h-11 px-2 font-semibold text-accent-text">
-      다시 시도
-    </button>
-  </p>
 );
 
 const PRELOAD_DISTANCE = '600px'; // 바닥에 닿기 전에 다음 페이지를 미리 불러옵니다.
@@ -130,8 +117,8 @@ const TeamDetailPage = ({ team, teamId }) => {
   const { formations, totalCount, loadId, hasNext, error, setError, reload, loadMore, loadAll } =
     useFormationList(teamId);
   const [playerCount, setPlayerCount] = useState(null); // 불러오지 못하면 undefined
-  const [isSelecting, setIsSelecting] = useState(false); // 삭제할 라인업을 고르는 중
-  const [selectedIds, setSelectedIds] = useState([]);
+  // 삭제할 라인업 고르기
+  const { isSelecting, selectedIds, setSelectedIds, startSelecting, stopSelecting, toggleSelected } = useSelection();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isLoadingAll, setIsLoadingAll] = useState(false); // 모두 선택하려고 나머지를 불러오는 중
@@ -177,16 +164,6 @@ const TeamDetailPage = ({ team, teamId }) => {
     else if (all === null) toast.error('라인업을 모두 불러오지 못했습니다.');
   };
 
-  const toggleSelecting = () => {
-    setSelectedIds([]);
-    setIsSelecting((prev) => !prev);
-  };
-
-  const toggleSelected = (formationId) =>
-    setSelectedIds((prev) =>
-      prev.includes(formationId) ? prev.filter((id) => id !== formationId) : [...prev, formationId]
-    );
-
   const handleConfirmDelete = async () => {
     setIsConfirmOpen(false);
     setIsDeleting(true);
@@ -195,8 +172,7 @@ const TeamDetailPage = ({ team, teamId }) => {
       await api.deleteFormations(selectedFormations.map(({ formationId }) => formationId));
       await reload();
       toast.success(`라인업 ${selectedFormations.length}개를 삭제했습니다.`);
-      setSelectedIds([]);
-      setIsSelecting(false);
+      stopSelecting();
     } catch (err) {
       console.error('라인업 삭제 실패:', err);
       toast.error(err.response?.data?.message || '라인업을 삭제하지 못했습니다.');
@@ -242,7 +218,7 @@ const TeamDetailPage = ({ team, teamId }) => {
                   {isAllSelected ? '모두 해제' : '모두 선택'}
                 </ListButton>
               )}
-              <ListButton onClick={toggleSelecting} disabled={isBusy}>
+              <ListButton onClick={isSelecting ? stopSelecting : startSelecting} disabled={isBusy}>
                 {isSelecting ? '취소' : '선택'}
               </ListButton>
             </div>
@@ -278,31 +254,26 @@ const TeamDetailPage = ({ team, teamId }) => {
         />
       )}
 
-      {/* 화면 아래에 떠 있는 버튼. 넓은 화면에서도 본문 너비 안에 둡니다. */}
-      <div className="fixed inset-x-0 bottom-5 z-10 md:max-w-md md:mx-auto px-4.5 flex justify-end pointer-events-none">
+      <FloatingBar>
         {isSelecting && hasFormations ? (
-          <Button
-            variant="danger"
+          <DeleteSelectedButton
+            count={selectedFormations.length}
+            unit="개"
+            emptyText="삭제할 라인업을 선택하세요"
+            isDeleting={isDeleting}
+            disabled={isLoadingAll}
             onClick={() => setIsConfirmOpen(true)}
-            disabled={selectedFormations.length === 0 || isBusy}
-            className="w-full pointer-events-auto shadow-[0_6px_20px_rgba(0,0,0,0.5)] disabled:opacity-100 disabled:bg-surface-3 disabled:text-ink-3"
-          >
-            {isDeleting
-              ? '삭제 중...'
-              : selectedFormations.length > 0
-                ? `${selectedFormations.length}개 삭제`
-                : '삭제할 라인업을 선택하세요'}
-          </Button>
+          />
         ) : !isLoadFailed && (
           <Link
             to={`/teams/${teamId}/formation`}
             state={{ team }}
-            className="h-11.5 pl-3.5 pr-4.5 rounded-full bg-white text-black text-sm font-bold flex items-center gap-1 shadow-[0_6px_20px_rgba(0,0,0,0.5)] pointer-events-auto transition duration-150 active:scale-98"
+            className="h-11.5 pl-3.5 pr-4.5 rounded-full bg-white text-black text-sm font-bold flex items-center gap-1 transition duration-150 active:scale-98"
           >
             <Plus className="w-5 h-5" strokeWidth={2.4} />새 라인업
           </Link>
         )}
-      </div>
+      </FloatingBar>
 
       <ConfirmDialog
         isOpen={isConfirmOpen}

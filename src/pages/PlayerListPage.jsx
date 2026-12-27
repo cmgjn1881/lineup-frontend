@@ -4,8 +4,10 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import { Check } from 'lucide-react';
+import DeleteSelectedButton from '../components/common/DeleteSelectedButton';
+import FloatingBar from '../components/common/FloatingBar';
 import LoadingOverlay from '../components/common/LoadingOverlay';
+import SelectableItem from '../components/common/SelectableItem';
 import EmptyState from '../components/EmptyState';
 import { PlayerFilterSkeleton, PlayerRowsSkeleton } from '../components/PlayerListSkeleton';
 import PlayerMenu from '../components/PlayerMenu';
@@ -15,6 +17,7 @@ import Button from '../components/common/Button';
 import PositionTag from '../components/common/PositionTag';
 import Shirt from '../components/Shirt';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
+import { useSelection } from '../hooks/useSelection';
 import { compareNumbers, getPositionGroup } from '../utils/positions';
 
 const PLAYER_GROUPS = [
@@ -61,29 +64,6 @@ const PlayerInfo = ({ player }) => (
   </>
 );
 
-// 삭제할 선수를 고르는 중에는 어디를 눌러도 체크됩니다.
-const SelectablePlayer = ({ player, isSelected, disabled, onToggle }) => (
-  <label className="py-2.75 flex items-center gap-3 cursor-pointer select-none">
-    <input
-      type="checkbox"
-      checked={isSelected}
-      disabled={disabled}
-      onChange={() => onToggle(player.playerId)}
-      aria-label={`${player.name} 선택`}
-      className="peer sr-only"
-    />
-    <PlayerInfo player={player} />
-    <span
-      aria-hidden="true"
-      className={`ml-1 size-6 shrink-0 grid place-items-center rounded-small border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-text ${
-        isSelected ? 'border-accent bg-accent text-white' : 'border-ink-3'
-      }`}
-    >
-      {isSelected && <Check className="w-4 h-4" strokeWidth={3} />}
-    </span>
-  </label>
-);
-
 const PlayerListPage = ({ teamId }) => {
   const api = useApiClient();
   const { setActions, setTitle } = useHeaderActions();
@@ -103,8 +83,8 @@ const PlayerListPage = ({ teamId }) => {
   const [editingPlayer, setEditingPlayer] = useState(null); // 수정 중인 선수. 추가할 때는 null
 
   const [playersToDelete, setPlayersToDelete] = useState([]); // 삭제할지 확인 중인 선수
-  const [isSelecting, setIsSelecting] = useState(false); // 삭제할 선수를 고르는 중
-  const [selectedIds, setSelectedIds] = useState([]);
+  // 삭제할 선수 고르기
+  const { isSelecting, selectedIds, setSelectedIds, startSelecting, stopSelecting, toggleSelected } = useSelection();
 
   const fetchPlayers = useCallback(async () => {
     setLoading(true);
@@ -174,14 +154,6 @@ const PlayerListPage = ({ teamId }) => {
     await fetchPlayers();
     setIsDeleting(false);
   };
-
-  const stopSelecting = () => {
-    setIsSelecting(false);
-    setSelectedIds([]);
-  };
-
-  const togglePlayer = (playerId) =>
-    setSelectedIds((prev) => (prev.includes(playerId) ? prev.filter((id) => id !== playerId) : [...prev, playerId]));
 
   const handleEditClick = (player) => {
     setEditingPlayer(player);
@@ -261,7 +233,7 @@ const PlayerListPage = ({ teamId }) => {
       ) : (
         <>
           {hasPlayers && (
-            <HeaderButton onClick={() => setIsSelecting(true)} disabled={isDeleting || !canSelect}>
+            <HeaderButton onClick={startSelecting} disabled={isDeleting || !canSelect}>
               선택
             </HeaderButton>
           )}
@@ -275,7 +247,18 @@ const PlayerListPage = ({ teamId }) => {
       setTitle(null);
       setActions(null);
     };
-  }, [setTitle, setActions, isEmpty, hasPlayers, canSelect, isSelecting, isAllSelected, isDeleting]);
+  }, [
+    setTitle,
+    setActions,
+    isEmpty,
+    hasPlayers,
+    canSelect,
+    isSelecting,
+    isAllSelected,
+    isDeleting,
+    startSelecting,
+    stopSelecting,
+  ]);
 
   return (
     <div className={isSelecting ? 'pb-24' : 'pb-6'}>
@@ -349,13 +332,17 @@ const PlayerListPage = ({ teamId }) => {
             </h2>
             {groupPlayers.map((player) =>
               isSelecting ? (
-                <SelectablePlayer
+                <SelectableItem
                   key={player.playerId}
-                  player={player}
+                  name={player.name}
                   isSelected={selectedIds.includes(player.playerId)}
                   disabled={isDeleting}
-                  onToggle={togglePlayer}
-                />
+                  onToggle={() => toggleSelected(player.playerId)}
+                  className="py-2.75 flex items-center gap-3"
+                  checkClassName="ml-1 size-6 shrink-0 *:size-4"
+                >
+                  <PlayerInfo player={player} />
+                </SelectableItem>
               ) : (
                 <div key={player.playerId} className="flex items-center">
                   {/* 점 세 개 버튼을 뺀 영역을 누르면 바로 수정합니다. */}
@@ -392,20 +379,15 @@ const PlayerListPage = ({ teamId }) => {
       )}
 
       {isSelecting && (
-        <div className="fixed inset-x-0 bottom-5 z-10 md:max-w-md md:mx-auto px-4.5 pointer-events-none">
-          <Button
-            variant="danger"
+        <FloatingBar>
+          <DeleteSelectedButton
+            count={selectedPlayers.length}
+            unit="명"
+            emptyText="삭제할 선수를 선택하세요"
+            isDeleting={isDeleting}
             onClick={() => setPlayersToDelete(selectedPlayers)}
-            disabled={selectedPlayers.length === 0 || isDeleting}
-            className="w-full pointer-events-auto shadow-[0_6px_20px_rgba(0,0,0,0.5)] disabled:opacity-100 disabled:bg-surface-3 disabled:text-ink-3"
-          >
-            {isDeleting
-              ? '삭제 중...'
-              : selectedPlayers.length > 0
-                ? `${selectedPlayers.length}명 삭제`
-                : '삭제할 선수를 선택하세요'}
-          </Button>
-        </div>
+          />
+        </FloatingBar>
       )}
 
       <ConfirmDialog

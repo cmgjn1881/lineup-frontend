@@ -20,6 +20,7 @@ import UnassignedPlayers from '../components/UnassignedPlayers';
 import { LOW_SCREEN, PITCH_INSET, PITCH_SIZE } from '../utils/formationLayout';
 import { formatMatch } from '../utils/matchInfo';
 import { compareByPosition, putMatchingFirst } from '../utils/positions';
+import { EMPTY_REFEREES, QUARTERS } from '../utils/quarters';
 import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import { usePageNavigation } from '../hooks/usePageNavigation.js';
 import { useFormationManager } from '../hooks/useFormationManager.js';
@@ -32,7 +33,7 @@ const FormationPage = ({ team, teamId }) => {
   const navigate = useNavigate();
   const { state: locationState } = useLocation();
 
-  const [referees, setReferees] = useState({ 1: '', 2: '', 3: '', 4: '' });
+  const [referees, setReferees] = useState(EMPTY_REFEREES);
 
   const {
     formationsByQuarter,
@@ -87,7 +88,7 @@ const FormationPage = ({ team, teamId }) => {
   const onResetConfirm = () => {
     resetFormation();
     resetFormationName(); // 훅에서 가져온 함수 호출
-    setReferees({ 1: '', 2: '', 3: '', 4: '' });
+    setReferees(EMPTY_REFEREES);
     setPickedPlayer(null);
     setSelectedSlotId(null);
   };
@@ -224,7 +225,7 @@ const FormationPage = ({ team, teamId }) => {
   const unassignedPlayers = selectedSlot ? putMatchingFirst(sortedUnassigned, selectedSlot.posKey) : sortedUnassigned;
 
   const assignedCounts = Object.fromEntries(
-    [1, 2, 3, 4].map((quarter) => [
+    QUARTERS.map((quarter) => [
       quarter,
       formationsByQuarter[quarter]?.filter((player) => player.dbPlayerId).length ?? 0,
     ])

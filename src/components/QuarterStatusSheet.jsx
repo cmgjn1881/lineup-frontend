@@ -3,8 +3,8 @@ import BottomSheet from './common/BottomSheet';
 import PositionTag from './common/PositionTag';
 import Shirt from './Shirt';
 import { compareNumbers, getPositionGroup } from '../utils/positions';
+import { QUARTERS } from '../utils/quarters';
 
-const QUARTERS = [1, 2, 3, 4];
 const ROW = 'px-4.5 grid grid-cols-[30px_1fr_34px_repeat(4,22px)] gap-1.5 items-center';
 
 const Stat = ({ label, value, unit = '' }) => (
