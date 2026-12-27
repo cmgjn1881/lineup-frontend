@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import mascot from '../assets/mascot.svg';
+import LoadError from '../components/common/LoadError';
 import { ShimmerBox, ShimmerLine } from '../components/common/Shimmer';
 import EmptyState from '../components/EmptyState';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
@@ -110,16 +111,7 @@ const NoticePage = () => {
     loadNotices();
   }, [loadNotices]);
 
-  if (hasError) {
-    return (
-      <p role="alert" className="pt-11.5 text-center text-sm text-ink-2">
-        알림을 불러오지 못했어요
-        <button type="button" onClick={loadNotices} className="h-11 px-2 font-semibold text-accent-text">
-          다시 시도
-        </button>
-      </p>
-    );
-  }
+  if (hasError) return <LoadError message="알림을 불러오지 못했어요" onRetry={loadNotices} />;
 
   if (notices === null) {
     return (

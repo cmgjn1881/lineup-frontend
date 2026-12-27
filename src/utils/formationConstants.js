@@ -43,7 +43,7 @@ export const SLOT_ZONES_BOUNDS = {
   RF: { minX: 60, maxX: 76, minY: 15, maxY: 29, centerX: 68, centerY: 22 }, // Right Forward
 };
 
-// 💡 [추가] 좌표를 기반으로 해당 ZONE의 posKey를 찾는 함수 (사각형 경계 체크)
+// 좌표가 들어 있는 구역의 posKey를 찾습니다. 어느 구역에도 없으면 null입니다.
 export const findZoneKeyByCoordinates = (dropX, dropY) => {
   for (const [posKey, bounds] of Object.entries(SLOT_ZONES_BOUNDS)) {
     const isXInBound = dropX >= bounds.minX && dropX <= bounds.maxX;
@@ -56,52 +56,17 @@ export const findZoneKeyByCoordinates = (dropX, dropY) => {
   return null;
 };
 
-// 4-3-3 포메이션에 해당하는 11개 포지션 키만 선택하여 중심 좌표를 사용
-export const POSITIONS = {
-  GK: [SLOT_ZONES_BOUNDS.GK.centerY, SLOT_ZONES_BOUNDS.GK.centerX],
+// 4-3-3 배치의 자리. 이 순서대로 1번부터 id를 붙입니다.
+const DEFAULT_SLOTS = ['GK', 'RB', 'RCB', 'LCB', 'LB', 'RCM', 'CDM', 'LCM', 'RW', 'ST', 'LW'];
 
-  // 4백 (DF Line)
-  RB: [SLOT_ZONES_BOUNDS.RB.centerY, SLOT_ZONES_BOUNDS.RB.centerX],
-  RCB: [SLOT_ZONES_BOUNDS.RCB.centerY, SLOT_ZONES_BOUNDS.RCB.centerX],
-  LCB: [SLOT_ZONES_BOUNDS.LCB.centerY, SLOT_ZONES_BOUNDS.LCB.centerX],
-  LB: [SLOT_ZONES_BOUNDS.LB.centerY, SLOT_ZONES_BOUNDS.LB.centerX],
-
-  // 3선 (Midfield)
-  RCM: [SLOT_ZONES_BOUNDS.RCM.centerY, SLOT_ZONES_BOUNDS.RCM.centerX],
-  CDM: [SLOT_ZONES_BOUNDS.CDM.centerY, SLOT_ZONES_BOUNDS.CDM.centerX],
-  LCM: [SLOT_ZONES_BOUNDS.LCM.centerY, SLOT_ZONES_BOUNDS.LCM.centerX],
-
-  // 3톱 (Forward)
-  RW: [SLOT_ZONES_BOUNDS.RW.centerY, SLOT_ZONES_BOUNDS.RW.centerX],
-  ST: [SLOT_ZONES_BOUNDS.ST.centerY, SLOT_ZONES_BOUNDS.ST.centerX],
-  LW: [SLOT_ZONES_BOUNDS.LW.centerY, SLOT_ZONES_BOUNDS.LW.centerX],
-};
-
-// 💡 임시 선수 데이터 (초기 상태 정의용)
-export const DEFAULT_PLAYERS = [
-  { name: 'PLAYER', position: 'GK', backNumber: '+', posKey: 'GK' },
-  { name: 'PLAYER', position: 'RB', backNumber: '+', posKey: 'RB' },
-  { name: 'PLAYER', position: 'RCB', backNumber: '+', posKey: 'RCB' },
-  { name: 'PLAYER', position: 'LCB', backNumber: '+', posKey: 'LCB' },
-  { name: 'PLAYER', position: 'LB', backNumber: '+', posKey: 'LB' },
-  { name: 'PLAYER', position: 'RCM', backNumber: '+', posKey: 'RCM' },
-  { name: 'PLAYER', position: 'CDM', backNumber: '+', posKey: 'CDM' },
-  { name: 'PLAYER', position: 'LCM', backNumber: '+', posKey: 'LCM' },
-  { name: 'PLAYER', position: 'RW', backNumber: '+', posKey: 'RW' },
-  { name: 'PLAYER', position: 'ST', backNumber: '+', posKey: 'ST' },
-  { name: 'PLAYER', position: 'LW', backNumber: '+', posKey: 'LW' },
-];
-
-// 🔑 [도우미 함수] 초기 포메이션 데이터 준비
-export const calculateInitialFormation = () => {
-  return DEFAULT_PLAYERS.map((player, index) => {
-    const [y, x] = POSITIONS[player.posKey];
-    return {
-      ...player,
-      id: index + 1,
-      dbPlayerId: null, // DB 선수가 할당되면 여기에 실제 ID를 저장
-      x: x, // 초기 X 좌표 (%)
-      y: y, // 초기 Y 좌표 (%)
-    };
-  });
-};
+// 선수를 배정하지 않은 4-3-3 배치를 만듭니다.
+export const calculateInitialFormation = () =>
+  DEFAULT_SLOTS.map((posKey, index) => ({
+    id: index + 1,
+    dbPlayerId: null, // 배정된 선수의 ID
+    name: 'PLAYER',
+    backNumber: '+',
+    posKey, // 지금 서 있는 구역
+    x: SLOT_ZONES_BOUNDS[posKey].centerX, // 경기장 안의 위치(%)
+    y: SLOT_ZONES_BOUNDS[posKey].centerY,
+  }));

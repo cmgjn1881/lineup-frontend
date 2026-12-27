@@ -1,10 +1,11 @@
 import React from 'react';
+import { QUARTERS } from '../utils/quarters';
 import { ShimmerLine } from './common/Shimmer';
 
 // counts: 쿼터별 배정 인원. 아직 모르면(로딩 중) 넘기지 않습니다.
 const QuarterTabs = ({ activeQuarter, counts, onSelect }) => (
   <div className="mt-1.5 mb-2.5 p-0.75 grid grid-cols-4 rounded-control bg-surface-1">
-    {[1, 2, 3, 4].map((quarter) => {
+    {QUARTERS.map((quarter) => {
       const isActive = activeQuarter === quarter;
       return (
         <button

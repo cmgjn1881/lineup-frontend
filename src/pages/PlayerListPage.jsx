@@ -4,8 +4,10 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import { Check } from 'lucide-react';
+import DeleteSelectedButton from '../components/common/DeleteSelectedButton';
+import FloatingBar from '../components/common/FloatingBar';
 import LoadingOverlay from '../components/common/LoadingOverlay';
+import SelectableItem from '../components/common/SelectableItem';
 import EmptyState from '../components/EmptyState';
 import { PlayerFilterSkeleton, PlayerRowsSkeleton } from '../components/PlayerListSkeleton';
 import PlayerMenu from '../components/PlayerMenu';
@@ -15,6 +17,8 @@ import Button from '../components/common/Button';
 import PositionTag from '../components/common/PositionTag';
 import Shirt from '../components/Shirt';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
+import { useSelection } from '../hooks/useSelection';
+import { toPlayer } from '../utils/players';
 import { compareNumbers, getPositionGroup } from '../utils/positions';
 
 const PLAYER_GROUPS = [
@@ -61,29 +65,6 @@ const PlayerInfo = ({ player }) => (
   </>
 );
 
-// 삭제할 선수를 고르는 중에는 어디를 눌러도 체크됩니다.
-const SelectablePlayer = ({ player, isSelected, disabled, onToggle }) => (
-  <label className="py-2.75 flex items-center gap-3 cursor-pointer select-none">
-    <input
-      type="checkbox"
-      checked={isSelected}
-      disabled={disabled}
-      onChange={() => onToggle(player.playerId)}
-      aria-label={`${player.name} 선택`}
-      className="peer sr-only"
-    />
-    <PlayerInfo player={player} />
-    <span
-      aria-hidden="true"
-      className={`ml-1 size-6 shrink-0 grid place-items-center rounded-small border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-text ${
-        isSelected ? 'border-accent bg-accent text-white' : 'border-ink-3'
-      }`}
-    >
-      {isSelected && <Check className="w-4 h-4" strokeWidth={3} />}
-    </span>
-  </label>
-);
-
 const PlayerListPage = ({ teamId }) => {
   const api = useApiClient();
   const { setActions, setTitle } = useHeaderActions();
@@ -94,31 +75,24 @@ const PlayerListPage = ({ teamId }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // 🔑 [핵심 상태] 등록/수정/삭제 공통 상태
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  // 🔑 추가·수정 시트의 열림/닫힘 상태
+  // 추가·수정 시트
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const [editingPlayer, setEditingPlayer] = useState(null); // 수정 중인 선수 ID
+  const [editingPlayer, setEditingPlayer] = useState(null); // 수정 중인 선수. 추가할 때는 null
 
   const [playersToDelete, setPlayersToDelete] = useState([]); // 삭제할지 확인 중인 선수
-  const [isSelecting, setIsSelecting] = useState(false); // 삭제할 선수를 고르는 중
-  const [selectedIds, setSelectedIds] = useState([]);
+  // 삭제할 선수 고르기
+  const { isSelecting, selectedIds, setSelectedIds, startSelecting, stopSelecting, toggleSelected } = useSelection();
 
-  // 💡 팀 목록 조회 로직 (유지)
   const fetchPlayers = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const res = await api.getTeamPlayers(teamId);
-      // 💡 [수정] API 응답 데이터의 'number' 속성을 'backNumber'로 매핑하여 데이터 일관성을 맞춥니다.
-      const playersWithConsistentData = res.data.map((player) => ({
-        ...player,
-        backNumber: player.number,
-      }));
-      setPlayers(playersWithConsistentData);
+      setPlayers(res.data.map(toPlayer));
     } catch (err) {
       setError(err.response?.data?.message || '선수 목록을 불러오는 데 실패했습니다.');
     } finally {
@@ -126,33 +100,27 @@ const PlayerListPage = ({ teamId }) => {
     }
   }, [api, teamId]);
 
-  // 💡 [핵심] 등록 및 수정 공통 처리 함수
   const handleFormSubmit = async (formData) => {
     setFormError('');
     setIsSubmitting(true);
 
-    // API 요청 바디 형태 조정
     const playerPayload = {
       name: formData.name,
       position: formData.position.toUpperCase(),
       backNumber: formData.backNumber, // 용병은 undefined라 요청에서 빠집니다.
     };
 
-    // 💡 [수정] editingPlayer 객체의 'id' 대신 'playerId'를 사용합니다.
-    const playerId = editingPlayer?.playerId;
+    const playerId = editingPlayer?.id;
 
     try {
       if (playerId) {
-        // 🔑 수정 API 호출
         await api.updatePlayer(teamId, playerId, playerPayload);
         toast.success(`${formData.name} 선수가 수정되었습니다.`);
       } else {
-        // 🔑 등록 API 호출
         await api.createPlayer(teamId, { ...playerPayload, guest: formData.guest });
         toast.success(`${formData.name} 선수가 등록되었습니다.`);
       }
 
-      // 성공 후 폼 닫기 및 목록 새로고침
       handleFormCancel();
       fetchPlayers();
     } catch (err) {
@@ -170,7 +138,7 @@ const PlayerListPage = ({ teamId }) => {
     setIsDeleting(true);
 
     try {
-      await api.deletePlayers(teamId, targets.map(({ playerId }) => playerId));
+      await api.deletePlayers(teamId, targets.map(({ id }) => id));
       toast.success(
         targets.length === 1 ? `${targets[0].name} 선수를 삭제했습니다.` : `선수 ${targets.length}명을 삭제했습니다.`
       );
@@ -183,36 +151,24 @@ const PlayerListPage = ({ teamId }) => {
     setIsDeleting(false);
   };
 
-  const stopSelecting = () => {
-    setIsSelecting(false);
-    setSelectedIds([]);
-  };
-
-  const togglePlayer = (playerId) =>
-    setSelectedIds((prev) => (prev.includes(playerId) ? prev.filter((id) => id !== playerId) : [...prev, playerId]));
-
-  // 수정 버튼 클릭 시
   const handleEditClick = (player) => {
-    setEditingPlayer(player); // 수정 모드 + 선수 정보 전달
+    setEditingPlayer(player);
     setFormError('');
     setIsSheetOpen(true);
   };
 
-  // 등록 버튼 클릭 시
   const handleCreateClick = () => {
-    setEditingPlayer(null); // 등록 모드
+    setEditingPlayer(null);
     setFormError('');
     setIsSheetOpen(true);
   };
 
-  // 폼 닫기 공통 함수 (등록/수정 취소 시 호출)
   const handleFormCancel = () => {
     setIsSheetOpen(false);
     setEditingPlayer(null);
     setFormError('');
   };
 
-  // ... (useEffect 유지) ...
   useEffect(() => {
     if (teamId) {
       fetchPlayers();
@@ -241,8 +197,8 @@ const PlayerListPage = ({ teamId }) => {
     .filter((group) => group.players.length > 0);
 
   // 검색이나 필터를 바꿔도 고른 선수는 유지하고, '모두 선택'은 지금 보이는 선수에게만 적용합니다.
-  const selectedPlayers = players.filter(({ playerId }) => selectedIds.includes(playerId));
-  const visibleIds = visibleGroups.flatMap((group) => group.players.map(({ playerId }) => playerId));
+  const selectedPlayers = players.filter(({ id }) => selectedIds.includes(id));
+  const visibleIds = visibleGroups.flatMap((group) => group.players.map(({ id }) => id));
   const isAllSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
 
   const toggleAll = () =>
@@ -273,7 +229,7 @@ const PlayerListPage = ({ teamId }) => {
       ) : (
         <>
           {hasPlayers && (
-            <HeaderButton onClick={() => setIsSelecting(true)} disabled={isDeleting || !canSelect}>
+            <HeaderButton onClick={startSelecting} disabled={isDeleting || !canSelect}>
               선택
             </HeaderButton>
           )}
@@ -287,13 +243,24 @@ const PlayerListPage = ({ teamId }) => {
       setTitle(null);
       setActions(null);
     };
-  }, [setTitle, setActions, isEmpty, hasPlayers, canSelect, isSelecting, isAllSelected, isDeleting]);
+  }, [
+    setTitle,
+    setActions,
+    isEmpty,
+    hasPlayers,
+    canSelect,
+    isSelecting,
+    isAllSelected,
+    isDeleting,
+    startSelecting,
+    stopSelecting,
+  ]);
 
   return (
     <div className={isSelecting ? 'pb-24' : 'pb-6'}>
       <LoadingOverlay
         isActive={isSubmitting}
-        mainText={editingPlayer?.playerId ? '선수 정보 수정 중...' : '새 선수 등록 중...'}
+        mainText={editingPlayer ? '선수 정보 수정 중...' : '새 선수 등록 중...'}
         subText="잠시만 기다려주세요."
       />
       <LoadingOverlay
@@ -361,15 +328,19 @@ const PlayerListPage = ({ teamId }) => {
             </h2>
             {groupPlayers.map((player) =>
               isSelecting ? (
-                <SelectablePlayer
-                  key={player.playerId}
-                  player={player}
-                  isSelected={selectedIds.includes(player.playerId)}
+                <SelectableItem
+                  key={player.id}
+                  name={player.name}
+                  isSelected={selectedIds.includes(player.id)}
                   disabled={isDeleting}
-                  onToggle={togglePlayer}
-                />
+                  onToggle={() => toggleSelected(player.id)}
+                  className="py-2.75 flex items-center gap-3"
+                  checkClassName="ml-1 size-6 shrink-0 *:size-4"
+                >
+                  <PlayerInfo player={player} />
+                </SelectableItem>
               ) : (
-                <div key={player.playerId} className="flex items-center">
+                <div key={player.id} className="flex items-center">
                   {/* 점 세 개 버튼을 뺀 영역을 누르면 바로 수정합니다. */}
                   <button
                     type="button"
@@ -404,20 +375,15 @@ const PlayerListPage = ({ teamId }) => {
       )}
 
       {isSelecting && (
-        <div className="fixed inset-x-0 bottom-5 z-10 md:max-w-md md:mx-auto px-4.5 pointer-events-none">
-          <Button
-            variant="danger"
+        <FloatingBar>
+          <DeleteSelectedButton
+            count={selectedPlayers.length}
+            unit="명"
+            emptyText="삭제할 선수를 선택하세요"
+            isDeleting={isDeleting}
             onClick={() => setPlayersToDelete(selectedPlayers)}
-            disabled={selectedPlayers.length === 0 || isDeleting}
-            className="w-full pointer-events-auto shadow-[0_6px_20px_rgba(0,0,0,0.5)] disabled:opacity-100 disabled:bg-surface-3 disabled:text-ink-3"
-          >
-            {isDeleting
-              ? '삭제 중...'
-              : selectedPlayers.length > 0
-                ? `${selectedPlayers.length}명 삭제`
-                : '삭제할 선수를 선택하세요'}
-          </Button>
-        </div>
+          />
+        </FloatingBar>
       )}
 
       <ConfirmDialog

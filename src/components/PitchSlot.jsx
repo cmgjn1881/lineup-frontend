@@ -13,7 +13,7 @@ const PitchSlot = ({ player, isDimmed = false, isDragging = false, isTarget, isS
       left: `${player.x}%`,
       transform: 'translate(-50%, -50%)',
       zIndex: isDragging ? 10 : 1, // 드래그 중인 선수를 위로 올립니다.
-      touchAction: 'none', // ⚽️ 드래그 중 브라우저의 스크롤/새로고침 동작 방지
+      touchAction: 'none', // 끄는 동안 화면이 스크롤되거나 새로고침되지 않게 합니다.
     }}
   >
     <PlayerIcon player={player} isDragging={isDragging} isTarget={isTarget} isSelected={isSelected} quarters={quarters} />

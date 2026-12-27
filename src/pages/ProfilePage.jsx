@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
-import toast from 'react-hot-toast';
 import { useAuth } from '../context/useAuth';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import KakaoIcon from '../components/KakaoIcon';
@@ -59,19 +58,7 @@ const ProfilePage = () => {
 
   const handleConfirmWithdraw = () => {
     closeDialog();
-
-    // 소셜 로그인이면 비밀번호 없이 바로 탈퇴합니다.
-    if (isSocial) {
-      executeWithdraw(null);
-      return;
-    }
-
-    const password = window.prompt('계정 탈퇴를 위해 비밀번호를 입력해주세요.');
-    if (password === null) {
-      toast('탈퇴가 취소되었습니다.');
-      return;
-    }
-    executeWithdraw(password);
+    executeWithdraw();
   };
 
   return (

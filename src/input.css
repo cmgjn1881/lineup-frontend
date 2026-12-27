@@ -1,4 +1,3 @@
-/* 🔑 Tailwind CSS v4.x 공식 설정 방식 */
 @import 'tailwindcss';
 
 /* 디자인 기준값. 색이나 모양을 바꿀 때는 여기만 고치면 됩니다.
@@ -89,7 +88,7 @@
   }
 }
 
-/* 포메이션 화면의 스크롤 영역이 낮으면 선수 아이콘을 작게 그립니다. FormationPage.jsx의 PITCH_SIZE 참고 */
+/* 포메이션 화면의 스크롤 영역이 낮으면 선수 아이콘을 작게 그립니다. formationLayout.js의 PITCH_SIZE 참고 */
 @custom-variant compact {
   @container (height < 490px) {
     @slot;
@@ -99,7 +98,6 @@
 /* 세로가 짧은 휴대폰(iPhone SE의 Safari 등)에서 바텀 시트의 내용을 조금 촘촘하게 그립니다. */
 @custom-variant low (@media (max-height: 620px));
 
-/* 💡 [수정] @layer base를 사용하여 index.css의 핵심 스타일을 통합합니다. */
 @layer base {
   html {
     /* 앱을 항상 다크 모드로 렌더링하도록 설정합니다. */
@@ -110,7 +108,7 @@
   body,
   #root {
     height: 100%;
-    background-color: #202020; /* 👈 전체 페이지 배경을 검은색으로 설정합니다. */
+    background-color: #202020; /* 넓은 화면에서 본문 양옆에 보이는 색 */
     margin: 0;
   }
 }

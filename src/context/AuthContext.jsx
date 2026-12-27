@@ -1,59 +1,31 @@
 // src/context/AuthContext.jsx
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import axios from 'axios';
+import toast from 'react-hot-toast';
 import { API_BASE_URL, ApiClient } from '../api/ApiClient';
 import { AuthContext } from './AuthContextDefinition';
-import toast from 'react-hot-toast';
-import Splash from '../components/Splash';
+
+// 로그인할 때 저장하는 값. 토큰은 ApiClient가 요청할 때마다 여기서 바로 읽습니다.
+const STORAGE_KEYS = ['accessToken', 'refreshToken', 'userId', 'userName', 'userEmail', 'isSocial'];
 
 export const AuthProvider = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [userEmail, setUserEmail] = useState(localStorage.getItem('userEmail'));
-  const [userName, setUserName] = useState(localStorage.getItem('userName'));
-  const [userId, setUserId] = useState(localStorage.getItem('userId'));
-  const [accessToken, setAccessToken] = useState(localStorage.getItem('accessToken'));
-  const [isSocial, setIsSocial] = useState(localStorage.getItem('isSocial') === 'true');
-  const [refreshToken, setRefreshToken] = useState(localStorage.getItem('refreshToken'));
-
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const storedToken = localStorage.getItem('accessToken');
-    const storedUserName = localStorage.getItem('userName');
-
-    if (storedToken && storedUserName) {
-      // localStorage에 필요한 정보가 모두 있으면, 상태를 복원합니다.
-      const storedEmail = localStorage.getItem('userEmail');
-      const storedUserId = localStorage.getItem('userId');
-      const storedIsSocial = localStorage.getItem('isSocial') === 'true';
-
-      if (storedEmail) setUserEmail(storedEmail);
-      if (storedUserId) setUserId(storedUserId);
-      setIsSocial(storedIsSocial);
-      setUserName(storedUserName);
-      setIsAuthenticated(true);
-    }
-    setIsLoading(false);
-  }, []);
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    () => !!localStorage.getItem('accessToken') && !!localStorage.getItem('userName')
+  );
+  const [userName, setUserName] = useState(() => localStorage.getItem('userName'));
+  const [userEmail, setUserEmail] = useState(() => localStorage.getItem('userEmail'));
+  const [isSocial, setIsSocial] = useState(() => localStorage.getItem('isSocial') === 'true');
 
   const clearAuthData = useCallback(() => {
-    setAccessToken(null);
-    setRefreshToken(null);
+    STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
     setUserName(null);
-    setUserId(null);
     setUserEmail(null);
     setIsSocial(false);
     setIsAuthenticated(false);
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('userEmail');
-    localStorage.removeItem('isSocial');
-    localStorage.removeItem('userName');
-    localStorage.removeItem('userId');
   }, []);
 
-  // 로그아웃 처리
+  // reason: 'user'(직접 로그아웃) | 'session_expired'(토큰 만료)
   const logout = useCallback(
     async (reason) => {
       const accessToken = localStorage.getItem('accessToken');
@@ -77,106 +49,51 @@ export const AuthProvider = ({ children }) => {
     [clearAuthData]
   );
 
-  // 💡 [신규] 토큰만 갱신하는 함수
-  const refreshTokens = useCallback((newAccess, newRefresh) => {
-    setAccessToken(newAccess);
-    setRefreshToken(newRefresh);
-    localStorage.setItem('accessToken', newAccess);
-    localStorage.setItem('refreshToken', newRefresh);
+  const refreshTokens = useCallback((accessToken, refreshToken) => {
+    localStorage.setItem('accessToken', accessToken);
+    localStorage.setItem('refreshToken', refreshToken);
   }, []);
 
+  // 소셜 로그인으로 받은 서비스 토큰과 사용자 정보를 저장합니다. 이메일은 없을 수 있습니다.
   const loginWithToken = useCallback(
-    // 💡 [수정] email 파라미터를 추가합니다.
-    async (accessToken, refreshToken, newUserId, username, email) => {
-      try {
-        localStorage.setItem('accessToken', accessToken);
-        localStorage.setItem('refreshToken', refreshToken);
-        localStorage.setItem('userId', newUserId);
-        localStorage.setItem('userName', username);
-        localStorage.setItem('isSocial', 'true');
-        // 💡 [추가] 이메일이 존재하면 localStorage에 저장합니다.
-        if (email) {
-          localStorage.setItem('userEmail', email);
-        }
+    (accessToken, refreshToken, userId, username, email) => {
+      refreshTokens(accessToken, refreshToken);
+      localStorage.setItem('userId', userId);
+      localStorage.setItem('userName', username);
+      localStorage.setItem('isSocial', 'true');
+      if (email) localStorage.setItem('userEmail', email);
 
-        setAccessToken(accessToken);
-        setRefreshToken(refreshToken);
-        setUserId(newUserId);
-        setUserName(username);
-        // 💡 [추가] 이메일이 존재하면 상태를 업데이트합니다.
-        if (email) setUserEmail(email);
-        setIsSocial(true);
-        setIsAuthenticated(true);
-        return Promise.resolve();
-      } catch (error) {
-        console.error('소셜 로그인 처리 중 에러:', error);
-        logout('session_expired');
-        return Promise.reject(error);
-      }
+      setUserName(username);
+      if (email) setUserEmail(email);
+      setIsSocial(true);
+      setIsAuthenticated(true);
     },
-    [setAccessToken, setRefreshToken, setUserId, setUserName, setIsSocial, setIsAuthenticated, logout, setUserEmail]
+    [refreshTokens]
   );
 
   const api = useMemo(() => new ApiClient(refreshTokens, logout), [refreshTokens, logout]);
 
-  const executeWithdraw = useCallback(
-    async (password) => {
-      try {
-        // isSocial 상태에 따라 password를 전달하거나 null을 전달
-        await api.withdraw(isSocial ? null : password);
+  const executeWithdraw = useCallback(async () => {
+    try {
+      await api.withdraw();
 
-        toast.success('계정이 성공적으로 탈퇴되었습니다.');
-        clearAuthData();
-        window.location.href = '/'; // 로그인 페이지로 리디렉션
-      } catch (err) {
-        console.error('계정 탈퇴 실패:', err);
-        if (err.response?.status === 401 || err.response?.status === 403) {
-          toast.error('인증 정보가 유효하지 않아 탈퇴 처리에 실패했습니다. 다시 로그인해 주세요.');
-        } else {
-          toast.error(err.response?.data?.message || '계정 탈퇴 중 오류가 발생했습니다.');
-        }
+      toast.success('계정이 성공적으로 탈퇴되었습니다.');
+      clearAuthData();
+      window.location.href = '/'; // 로그인 페이지로 리디렉션
+    } catch (err) {
+      console.error('계정 탈퇴 실패:', err);
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        toast.error('인증 정보가 유효하지 않아 탈퇴 처리에 실패했습니다. 다시 로그인해 주세요.');
+      } else {
+        toast.error(err.response?.data?.message || '계정 탈퇴 중 오류가 발생했습니다.');
       }
-    },
-    [api, isSocial, clearAuthData]
-  );
+    }
+  }, [api, clearAuthData]);
 
   const authContextValue = useMemo(
-    () => ({
-      api,
-      isAuthenticated,
-      userEmail,
-      userName,
-      userId,
-      isSocial,
-      isLoading,
-      accessToken,
-      refreshToken,
-      loginWithToken,
-      logout,
-      executeWithdraw,
-      clearAuthData,
-    }),
-    [
-      api,
-      isAuthenticated,
-      userId,
-      isLoading,
-      userEmail,
-      userName,
-      isSocial,
-      accessToken,
-      refreshToken,
-      loginWithToken,
-      logout,
-      executeWithdraw,
-      clearAuthData,
-    ]
+    () => ({ api, isAuthenticated, userEmail, userName, isSocial, loginWithToken, logout, executeWithdraw }),
+    [api, isAuthenticated, userEmail, userName, isSocial, loginWithToken, logout, executeWithdraw]
   );
-
-  if (isLoading) {
-    // 로그인 정보를 확인하기 전에는 화면(RouterProvider)을 그리지 않고, index.html의 첫 화면을 그대로 이어갑니다.
-    return <Splash />;
-  }
 
   return <AuthContext.Provider value={authContextValue}>{children}</AuthContext.Provider>;
 };

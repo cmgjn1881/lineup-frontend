@@ -1,4 +1,4 @@
-// src/context/useAuth.js (새 파일)
+// src/context/useAuth.js
 import { useContext } from 'react';
 import { AuthContext } from './AuthContextDefinition'; // Context 정의 임포트
 

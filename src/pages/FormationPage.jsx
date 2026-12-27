@@ -19,7 +19,9 @@ import SlotSheet from '../components/SlotSheet';
 import UnassignedPlayers from '../components/UnassignedPlayers';
 import { LOW_SCREEN, PITCH_INSET, PITCH_SIZE } from '../utils/formationLayout';
 import { formatMatch } from '../utils/matchInfo';
+import { toPlayer } from '../utils/players';
 import { compareByPosition, putMatchingFirst } from '../utils/positions';
+import { EMPTY_REFEREES, QUARTERS } from '../utils/quarters';
 import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import { usePageNavigation } from '../hooks/usePageNavigation.js';
 import { useFormationManager } from '../hooks/useFormationManager.js';
@@ -32,7 +34,7 @@ const FormationPage = ({ team, teamId }) => {
   const navigate = useNavigate();
   const { state: locationState } = useLocation();
 
-  const [referees, setReferees] = useState({ 1: '', 2: '', 3: '', 4: '' });
+  const [referees, setReferees] = useState(EMPTY_REFEREES);
 
   const {
     formationsByQuarter,
@@ -87,7 +89,7 @@ const FormationPage = ({ team, teamId }) => {
   const onResetConfirm = () => {
     resetFormation();
     resetFormationName(); // 훅에서 가져온 함수 호출
-    setReferees({ 1: '', 2: '', 3: '', 4: '' });
+    setReferees(EMPTY_REFEREES);
     setPickedPlayer(null);
     setSelectedSlotId(null);
   };
@@ -134,8 +136,7 @@ const FormationPage = ({ team, teamId }) => {
       setPlayersLoading(true);
       try {
         const res = await api.getTeamPlayers(teamId);
-        const playersWithId = res.data.map((p) => ({ ...p, id: p.playerId }));
-        setTeamPlayers(playersWithId);
+        setTeamPlayers(res.data.map(toPlayer));
       } catch (err) {
         console.error(err.response?.data?.message || '선수 목록을 불러오는 데 실패했습니다.');
       } finally {
@@ -224,7 +225,7 @@ const FormationPage = ({ team, teamId }) => {
   const unassignedPlayers = selectedSlot ? putMatchingFirst(sortedUnassigned, selectedSlot.posKey) : sortedUnassigned;
 
   const assignedCounts = Object.fromEntries(
-    [1, 2, 3, 4].map((quarter) => [
+    QUARTERS.map((quarter) => [
       quarter,
       formationsByQuarter[quarter]?.filter((player) => player.dbPlayerId).length ?? 0,
     ])

@@ -1,7 +1,7 @@
-// src/pages/KakaoCallback.jsx (새 파일)
+// src/pages/KakaoCallback.jsx
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import axios from 'axios'; // 💡 카카오와 직접 통신하기 위해 axios를 임포트합니다.
+import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useApiClient } from '../api/ApiClient';
 import { useAuth } from '../context/useAuth';
@@ -10,18 +10,16 @@ import Mascot from '../components/Mascot';
 import Splash from '../components/Splash';
 
 const KakaoCallback = () => {
-  //const location = useLocation();
   const navigate = useNavigate();
   const api = useApiClient();
   const auth = useAuth();
   const [error, setError] = useState(null);
   const isStarted = useRef(false);
 
-  // 💡 [개선] 1. 인가 코드로 카카오 토큰을 요청하는 함수를 분리합니다.
+  // 인가 코드를 카카오 토큰으로 바꿉니다.
   const getKakaoToken = useCallback(async (code) => {
     const KAKAO_CLIENT_ID = import.meta.env.VITE_KAKAO_CLIENT_ID;
     const KAKAO_REDIRECT_URI = `${window.location.origin}/kakao-redirect.html`;
-    // 💡 [개선] 환경 변수에서 client_secret을 가져옵니다.
     const KAKAO_CLIENT_SECRET = import.meta.env.VITE_KAKAO_CLIENT_SECRET;
 
     const params = new URLSearchParams({
@@ -31,7 +29,7 @@ const KakaoCallback = () => {
       code: code,
     });
 
-    // 💡 [개선] client_secret 값이 존재할 경우에만 파라미터에 추가합니다. 현재는 사용 안함
+    // 카카오 콘솔에서 client_secret을 켠 경우에만 보냅니다. (현재는 사용하지 않음)
     if (KAKAO_CLIENT_SECRET) {
       params.append('client_secret', KAKAO_CLIENT_SECRET);
     }
@@ -49,26 +47,24 @@ const KakaoCallback = () => {
     return kakaoAccessToken;
   }, []);
 
-  // 💡 [개선] 2. 카카오 토큰으로 우리 서버에 로그인하는 함수를 분리합니다.
+  // 카카오 토큰으로 우리 서버에 로그인합니다.
   const loginToServer = useCallback(
     async (kakaoAccessToken) => {
       const serverResponse = await api.socialLogin('kakao', kakaoAccessToken);
-      // 💡 [수정] 응답 데이터에서 email을 추출하여 loginWithToken으로 전달합니다.
       const { accessToken, refreshToken, userId, username, email } = serverResponse.data;
-      await auth.loginWithToken(accessToken, refreshToken, userId, username, email);
+      auth.loginWithToken(accessToken, refreshToken, userId, username, email);
       navigate('/teams', { replace: true });
     },
     [api, auth, navigate]
   );
 
-  // 💡 [수정] 컴포넌트가 마운트되면 localStorage에서 인가 코드를 직접 확인하여 로그인 프로세스를 시작합니다.
+  // kakao-redirect.html이 localStorage에 남긴 인가 코드로 로그인합니다.
   useEffect(() => {
     // 인가 코드는 한 번만 쓸 수 있으므로, 이 effect가 다시 실행되어도 처음 한 번만 처리합니다.
     if (isStarted.current) return;
     isStarted.current = true;
 
     const processKakaoLogin = async () => {
-      // 💡 [수정] 1. URL 쿼리 대신 localStorage에서 인가 코드를 가져옵니다.
       const code = localStorage.getItem('kakao-code');
       const kakaoError = localStorage.getItem('kakao-error');
 
@@ -91,11 +87,9 @@ const KakaoCallback = () => {
       }
 
       try {
-        // 💡 [개선] 추상화된 함수를 순서대로 호출
         const kakaoAccessToken = await getKakaoToken(code);
         await loginToServer(kakaoAccessToken);
       } catch (err) {
-        // 💡 에러 핸들링 강화
         if (err.response) {
           console.error('카카오 로그인 처리 중 서버 오류:', err.response.data);
           setError(

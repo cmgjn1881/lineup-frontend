@@ -3,8 +3,8 @@ import BottomSheet from './common/BottomSheet';
 import PositionTag from './common/PositionTag';
 import Shirt from './Shirt';
 import { compareNumbers, getPositionGroup } from '../utils/positions';
+import { QUARTERS } from '../utils/quarters';
 
-const QUARTERS = [1, 2, 3, 4];
 const ROW = 'px-4.5 grid grid-cols-[30px_1fr_34px_repeat(4,22px)] gap-1.5 items-center';
 
 const Stat = ({ label, value, unit = '' }) => (
@@ -18,7 +18,7 @@ const Stat = ({ label, value, unit = '' }) => (
 const QuarterStatusSheet = ({ players, quartersByPlayer, onClose }) => {
   const rows = players
     .map((player) => ({ ...player, quarters: quartersByPlayer[player.id] ?? [] }))
-    .sort((a, b) => a.quarters.length - b.quarters.length || compareNumbers(a.number, b.number));
+    .sort((a, b) => a.quarters.length - b.quarters.length || compareNumbers(a.backNumber, b.backNumber));
 
   const fieldCounts = rows
     .filter((player) => getPositionGroup(player.position) !== 'GK')
@@ -56,7 +56,7 @@ const QuarterStatusSheet = ({ players, quartersByPlayer, onClose }) => {
                   {player.guest ? (
                     <Shirt isGuest isGoalkeeper={getPositionGroup(player.position) === 'GK'} className="w-5 h-5 mx-auto" />
                   ) : (
-                    player.number
+                    player.backNumber
                   )}
                 </span>
                 <span className="text-sm font-semibold text-ink truncate">{player.name}</span>

@@ -4,8 +4,8 @@ import Button from './common/Button';
 import { AllQuartersCard, CARD_HEIGHT, CARD_WIDTH, QuarterCard } from './ShareCard';
 import { useImageShare } from '../hooks/useImageShare';
 import { formatCardDate } from '../utils/matchInfo';
+import { QUARTERS } from '../utils/quarters';
 
-const QUARTERS = [1, 2, 3, 4];
 const ALL = 'all'; // 4쿼터 모아보기
 const CARDS = [...QUARTERS, ALL]; // 카드를 보여주고 공유하는 순서
 const GAP = 10;

@@ -9,16 +9,16 @@ import Shirt from './Shirt';
 // isSelected: 바꿀 선수를 고르는 중인 자리
 // isTarget: 고른 선수를 배정할 자리로 누를 수 있는 상태
 const PlayerIcon = ({ player, isDragging = false, isTarget = false, isSelected = false, quarters }) => {
-  const { name, position, posKey, backNumber, guest, dbPlayerId } = player;
+  const { name, posKey, backNumber, guest, dbPlayerId } = player;
 
   return (
     <div
       data-player-icon
       className="relative w-16 h-21 compact:w-12 compact:h-15 flex flex-col items-center justify-center cursor-grab select-none"
-      draggable="false" // 🔑 브라우저 기본 드래그 동작 방지
+      draggable="false" // 브라우저의 기본 드래그를 막습니다.
     >
       <div className="px-1 rounded-tag bg-black/55 text-[10px] leading-3.5 compact:text-[9px] compact:leading-3 font-semibold text-ink whitespace-nowrap">
-        {position}
+        {posKey}
       </div>
       <Shirt
         number={backNumber || ''}
