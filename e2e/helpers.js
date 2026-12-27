@@ -10,7 +10,7 @@ const POSITIONS = [
   [50, 92], [84, 79], [64, 78], [36, 78], [16, 79], [68, 50], [50, 64], [32, 50], [84, 15], [50, 9], [16, 15],
 ];
 
-const PLAYERS = POSITIONS.map((_, i) => ({
+export const PLAYERS = POSITIONS.map((_, i) => ({
   playerId: i + 1,
   name: `선수${i + 1}`,
   number: i + 1,
@@ -49,7 +49,7 @@ const toListItem = ({ formationId, name, createdAt, matchAt, matchPlace, opponen
   opponent,
   thumbnail: placements
     .filter(({ quarter }) => quarter === 1)
-    .map(({ playerId, coordX, coordY }) => ({ coordX, coordY, backNumber: playerId, position: playerId === 1 ? 'GK' : 'MF' })),
+    .map(({ playerId, playerGuest, coordX, coordY }) => ({ coordX, coordY, ...(playerGuest ? {} : { backNumber: playerId }), position: playerId === 1 ? 'GK' : 'MF' })),
   filledQuarters: new Set(placements.map(({ quarter }) => quarter)).size,
 });
 
@@ -121,8 +121,11 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
     }],
     ['GET', /^\/api\/teams\/(\d+)\/players$/, () => ({ json: players })],
     // 요청은 backNumber, 응답은 number를 사용합니다.
-    ['POST', /^\/api\/teams\/(\d+)\/players$/, ([teamId], { name, position, backNumber }) => {
-      const player = { playerId: nextId++, teamId, name, position, number: backNumber, guest: false };
+    ['POST', /^\/api\/teams\/(\d+)\/players$/, ([teamId], { name, position, backNumber, guest = false }) => {
+      if (guest && players.filter((p) => p.guest).length >= 10) {
+        return { status: 400, json: { status: 400, message: '용병은 팀당 최대 10명까지 추가할 수 있습니다.' } };
+      }
+      const player = { playerId: nextId++, teamId, name, position, number: backNumber, guest };
       players = [...players, player];
       return { status: 201, json: player };
     }],

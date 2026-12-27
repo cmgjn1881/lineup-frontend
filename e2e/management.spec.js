@@ -159,6 +159,49 @@ test.describe('선수 관리', () => {
     await expect(button(page, '김용병 수정')).toBeVisible();
   });
 
+  test('용병을 체크하면 등번호 없이 추가하고, 용병끼리 따로 모아 보여준다', async ({ page }) => {
+    const guest = page.getByRole('dialog').getByRole('checkbox', { name: '용병' });
+    await button(page, '추가').click();
+    await numberInput(page).fill('77');
+    await guest.check();
+    await expect(numberInput(page)).toHaveCount(0);
+    await expect(nameInput(page)).toBeFocused();
+    // 다시 풀면 입력한 등번호가 남아 있습니다.
+    await guest.uncheck();
+    await expect(numberInput(page)).toBeFocused();
+    await expect(numberInput(page)).toHaveValue('77');
+
+    await guest.check();
+    await nameInput(page).fill('신재원');
+    await expect(submit(page, '추가')).toBeDisabled();
+    await submit(page, 'GK').click();
+    const request = page.waitForRequest((r) => r.method() === 'POST');
+    await submit(page, '추가').click();
+    expect((await request).postDataJSON()).toEqual({ name: '신재원', position: 'GK', guest: true });
+
+    await expect(page.getByRole('heading', { name: '용병 1' })).toBeVisible();
+    await expect(button(page, 'GK 1')).toBeVisible(); // 포지션 필터에는 세지 않습니다.
+    await expect(button(page, '전체 12')).toBeVisible();
+    await button(page, '용병 1').click();
+    await expect(page.getByRole('button', { name: / 수정$/ })).toHaveCount(1);
+
+    await button(page, '신재원 수정').click();
+    await expect(page.getByRole('dialog', { name: '용병 수정' })).toBeVisible();
+    await expect(guest).toHaveCount(0); // 수정할 때는 용병 여부를 바꿀 수 없습니다.
+  });
+
+  test('용병이 10명이면 서버가 알려준 이유를 시트에 보여준다', async ({ page }) => {
+    const players = Array.from({ length: 10 }, (_, i) => ({ playerId: i + 1, name: `용병${i + 1}`, position: 'MF', guest: true }));
+    await mockApi(page, { players });
+    await page.reload();
+    await button(page, '추가').click();
+    await page.getByRole('dialog').getByRole('checkbox', { name: '용병' }).check();
+    await nameInput(page).fill('신재원');
+    await submit(page, 'MF').click();
+    await submit(page, '추가').click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('용병은 팀당 최대 10명까지 추가할 수 있습니다.');
+  });
+
   test('키보드가 화면을 가리면 시트가 그 위로 올라간다', async ({ page }) => {
     await button(page, '추가').click();
     const { height } = page.viewportSize();

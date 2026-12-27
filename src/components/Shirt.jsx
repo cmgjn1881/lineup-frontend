@@ -22,16 +22,24 @@ const TEAM = {
   numberFill: 'var(--color-kit-team-label)',
 };
 
+// 용병이 유니폼 위에 입는 조끼. 등번호가 없습니다.
+const VEST =
+  'M13.6 4.2 10.4 5.8Q12.4 11 9.9 15.8V35a1.5 1.5 0 0 0 1.5 1.5h17.2a1.5 1.5 0 0 0 1.5-1.5V15.8Q27.6 11 29.6 5.8L26.4 4.2C25.2 9 22.8 11.6 20 11.6S14.8 9 13.6 4.2Z';
+
 const COLLAR = 'M13.6 4.2C14.9 6.8 17.2 8.4 20 8.4s5.1-1.6 6.4-4.2';
 
 // SVG 안쪽의 색은 클래스로 주면 공유 이미지에 반영되지 않으므로 속성으로 지정합니다. (captureStyles.js 참고)
 // 등번호가 적힌 유니폼. isEmpty는 아직 선수를 배정하지 않은 자리입니다.
-const Shirt = ({ number, isGoalkeeper = false, isTeam = false, isEmpty = false, className = '' }) => {
+const Shirt = ({ number, isGoalkeeper = false, isGuest = false, isTeam = false, isEmpty = false, className = '' }) => {
   const kit = isTeam ? TEAM : isGoalkeeper ? GOALKEEPER : FIELD;
   const fontSize = isTeam ? 11 : String(number).length > 1 ? 15 : 16;
 
   return (
-    <svg viewBox="0 0 40 40" className={`shrink-0 ${className}`} aria-hidden={number === undefined}>
+    <svg
+      viewBox="0 0 40 40"
+      className={`shrink-0 ${className}`}
+      {...(isGuest ? { role: 'img', 'aria-label': '용병' } : { 'aria-hidden': number === undefined })}
+    >
       <path
         d={kit.body}
         fill={isEmpty ? 'rgba(0,0,0,0.35)' : kit.fill}
@@ -41,10 +49,14 @@ const Shirt = ({ number, isGoalkeeper = false, isTeam = false, isEmpty = false, 
       {!isEmpty && (
         <>
           <path d={kit.cuffs} fill="#000" fillOpacity=".22" />
-          <path d={COLLAR} fill="none" stroke="#000" strokeOpacity=".3" strokeWidth="1.6" strokeLinecap="round" />
+          {isGuest ? (
+            <path d={VEST} fill="var(--color-kit-guest-vest)" />
+          ) : (
+            <path d={COLLAR} fill="none" stroke="#000" strokeOpacity=".3" strokeWidth="1.6" strokeLinecap="round" />
+          )}
         </>
       )}
-      {number !== undefined && (
+      {number !== undefined && !isGuest && (
         <text
           x="20"
           y="28.5"

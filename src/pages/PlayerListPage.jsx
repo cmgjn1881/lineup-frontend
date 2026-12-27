@@ -15,17 +15,19 @@ import Skeleton from '../components/common/Skeleton';
 import TextInput from '../components/common/TextInput';
 import Shirt from '../components/Shirt';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
-import { getPositionGroup } from '../utils/positions';
+import { compareNumbers, getPositionGroup } from '../utils/positions';
 
 const PLAYER_GROUPS = [
   { key: 'GK', label: '골키퍼' },
   { key: 'DF', label: '수비수' },
   { key: 'MF', label: '미드필더' },
   { key: 'FW', label: '공격수' },
+  { key: 'GUEST', label: '용병' },
   { key: 'ETC', label: '기타' }, // 알 수 없는 포지션도 목록에서 빠지지 않게 합니다.
 ];
 
-const getGroupKey = ({ position }) => {
+const getGroupKey = ({ position, guest }) => {
+  if (guest) return 'GUEST'; // 용병은 포지션과 관계없이 따로 모읍니다.
   const group = getPositionGroup(position);
   return PLAYER_GROUPS.some(({ key }) => key === group) ? group : 'ETC';
 };
@@ -39,16 +41,21 @@ const HeaderButton = (props) => (
   <button type="button" {...props} className="h-11 px-3 text-body font-semibold text-accent-text disabled:opacity-40" />
 );
 
-const PlayerInfo = ({ player, isGoalkeeper }) => (
+const PlayerInfo = ({ player }) => (
   <>
-    <Shirt number={player.backNumber ?? undefined} isGoalkeeper={isGoalkeeper} className="w-9 h-9" />
+    <Shirt
+      number={player.backNumber ?? undefined}
+      isGoalkeeper={getPositionGroup(player.position) === 'GK'}
+      isGuest={player.guest}
+      className="w-9 h-9"
+    />
     <span className="grow min-w-0 text-body font-semibold text-ink truncate">{player.name}</span>
     <PositionTag position={player.position} />
   </>
 );
 
 // 삭제할 선수를 고르는 중에는 어디를 눌러도 체크됩니다.
-const SelectablePlayer = ({ player, isGoalkeeper, isSelected, disabled, onToggle }) => (
+const SelectablePlayer = ({ player, isSelected, disabled, onToggle }) => (
   <label className="py-2.75 flex items-center gap-3 cursor-pointer select-none">
     <input
       type="checkbox"
@@ -58,7 +65,7 @@ const SelectablePlayer = ({ player, isGoalkeeper, isSelected, disabled, onToggle
       aria-label={`${player.name} 선택`}
       className="peer sr-only"
     />
-    <PlayerInfo player={player} isGoalkeeper={isGoalkeeper} />
+    <PlayerInfo player={player} />
     <span
       aria-hidden="true"
       className={`ml-1 size-6 shrink-0 grid place-items-center rounded-small border-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-text ${
@@ -121,7 +128,7 @@ const PlayerListPage = ({ teamId }) => {
     const playerPayload = {
       name: formData.name,
       position: formData.position.toUpperCase(),
-      backNumber: formData.backNumber,
+      backNumber: formData.backNumber, // 용병은 undefined라 요청에서 빠집니다.
     };
 
     // 💡 [수정] editingPlayer 객체의 'id' 대신 'playerId'를 사용합니다.
@@ -134,7 +141,7 @@ const PlayerListPage = ({ teamId }) => {
         toast.success(`${formData.name} 선수가 수정되었습니다.`);
       } else {
         // 🔑 등록 API 호출
-        await api.createPlayer(teamId, playerPayload);
+        await api.createPlayer(teamId, { ...playerPayload, guest: formData.guest });
         toast.success(`${formData.name} 선수가 등록되었습니다.`);
       }
 
@@ -227,6 +234,10 @@ const PlayerListPage = ({ teamId }) => {
 
   const isFirstLoading = loading && players.length === 0;
 
+  // 선수가 없을 때의 안내에는 용병 필터를 보여주지 않습니다.
+  const isFilterVisible = (group) =>
+    group.key === 'GUEST' ? players.length > 0 : group.key !== 'ETC' || group.players.length > 0;
+
   const keyword = search.trim().toLowerCase();
   const groups = PLAYER_GROUPS.map((group) => ({ ...group, players: players.filter((p) => getGroupKey(p) === group.key) }));
   const visibleGroups = groups
@@ -235,7 +246,7 @@ const PlayerListPage = ({ teamId }) => {
       ...group,
       players: group.players
         .filter(({ name, backNumber }) => name.toLowerCase().includes(keyword) || String(backNumber) === keyword)
-        .sort((a, b) => a.backNumber - b.backNumber),
+        .sort((a, b) => compareNumbers(a.backNumber, b.backNumber)),
     }))
     .filter((group) => group.players.length > 0);
 
@@ -275,7 +286,7 @@ const PlayerListPage = ({ teamId }) => {
         </div>
         <div className="mt-1.5 flex">
           <div className="grow min-w-0 pl-4.5 pr-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-            {[{ key: 'ALL', label: '전체', players }, ...groups.filter((g) => g.key !== 'ETC' || g.players.length > 0)].map(
+            {[{ key: 'ALL', label: '전체', players }, ...groups.filter(isFilterVisible)].map(
               ({ key, label, players: groupPlayers }) => (
                 // 보이는 칩보다 위아래로 넓게 눌리도록 버튼 높이를 44px로 둡니다.
                 <button
@@ -290,7 +301,7 @@ const PlayerListPage = ({ teamId }) => {
                       filter === key ? 'bg-white text-black' : 'bg-surface-2 text-ink-2'
                     }`}
                   >
-                    {key === 'ALL' || key === 'ETC' ? label : key} {groupPlayers.length}
+                    {['ALL', 'GUEST', 'ETC'].includes(key) ? label : key} {groupPlayers.length}
                   </span>
                 </button>
               )
@@ -347,7 +358,6 @@ const PlayerListPage = ({ teamId }) => {
                 <SelectablePlayer
                   key={player.playerId}
                   player={player}
-                  isGoalkeeper={key === 'GK'}
                   isSelected={selectedIds.includes(player.playerId)}
                   disabled={isDeleting}
                   onToggle={togglePlayer}
@@ -361,7 +371,7 @@ const PlayerListPage = ({ teamId }) => {
                     aria-label={`${player.name} 수정`}
                     className="grow min-w-0 py-2.75 flex items-center gap-3 text-left transition duration-150 active:opacity-70"
                   >
-                    <PlayerInfo player={player} isGoalkeeper={key === 'GK'} />
+                    <PlayerInfo player={player} />
                   </button>
                   <div className="-mr-3">
                     <PlayerMenu

@@ -9,7 +9,7 @@ import Shirt from './Shirt';
 // isSelected: 바꿀 선수를 고르는 중인 자리
 // isTarget: 고른 선수를 배정할 자리로 누를 수 있는 상태
 const PlayerIcon = ({ player, isDragging = false, isTarget = false, isSelected = false, quarters }) => {
-  const { name, position, posKey, backNumber, dbPlayerId } = player;
+  const { name, position, posKey, backNumber, guest, dbPlayerId } = player;
 
   return (
     <div
@@ -23,6 +23,7 @@ const PlayerIcon = ({ player, isDragging = false, isTarget = false, isSelected =
       <Shirt
         number={backNumber || ''}
         isGoalkeeper={posKey === 'GK'}
+        isGuest={guest}
         isEmpty={!dbPlayerId}
         className={`w-11 h-11 compact:w-8 compact:h-8 drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)] transition-transform duration-150 ${
           isDragging ? 'scale-115 -translate-y-[3px]' : ''
