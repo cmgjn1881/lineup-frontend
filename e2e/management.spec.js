@@ -283,6 +283,19 @@ test.describe('선수 관리', () => {
 
     test.beforeEach(({ page }) => button(page, '선택').click());
 
+    test('선택 버튼은 헤더의 추가 왼쪽에 있고, 고르는 중에는 모두 선택과 취소로 바뀐다', async ({ page }) => {
+      const headerButtons = page.locator('header').getByRole('button');
+      await page.setViewportSize({ width: 320, height: 553 });
+      await expect(headerButtons).toHaveText(['', '모두 선택', '취소']); // 첫 번째는 뒤로 가기
+      await button(page, '취소').click();
+      await expect(headerButtons).toHaveText(['', '선택', '추가']);
+
+      // 검색 결과가 없으면 고를 선수도 없습니다.
+      await page.getByPlaceholder('이름, 등번호로 검색').fill('없는 선수');
+      await expect(button(page, '선택')).toBeDisabled();
+      await expect(button(page, '추가')).toBeEnabled();
+    });
+
     test('고른 선수를 확인을 거쳐 한 번의 요청으로 삭제한다', async ({ page }) => {
       await expect(button(page, '삭제할 선수를 선택하세요')).toBeDisabled();
       await expect(button(page, '선수3 더보기')).toBeHidden();

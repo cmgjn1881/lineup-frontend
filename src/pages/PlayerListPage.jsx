@@ -1,6 +1,6 @@
 // src/pages/PlayerListPage.jsx
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -37,8 +37,15 @@ const formatNames = (players) => {
   return players.length > 3 ? `${names} 외 ${players.length - 3}명` : names;
 };
 
-const HeaderButton = (props) => (
-  <button type="button" {...props} className="h-11 px-3 text-body font-semibold text-accent-text disabled:opacity-40" />
+// 헤더 오른쪽 버튼. isPrimary는 강조색으로 표시합니다.
+const HeaderButton = ({ isPrimary = false, ...props }) => (
+  <button
+    type="button"
+    {...props}
+    className={`h-11 px-2 font-semibold whitespace-nowrap disabled:opacity-40 ${
+      isPrimary ? 'text-body text-accent-text' : 'text-sm text-ink-2 hover:text-ink'
+    }`}
+  />
 );
 
 const PlayerInfo = ({ player }) => (
@@ -214,24 +221,6 @@ const PlayerListPage = ({ teamId }) => {
 
   const isEmpty = !loading && !error && players.length === 0;
 
-  // 헤더에 제목과 '추가' 버튼을 표시합니다. 선수가 없으면 본문에 추가 버튼이 있으므로 헤더에서는 숨깁니다.
-  useEffect(() => {
-    setTitle('선수 관리');
-    setActions(
-      isEmpty ? null : isSelecting ? (
-        <HeaderButton onClick={stopSelecting} disabled={isDeleting}>
-          취소
-        </HeaderButton>
-      ) : (
-        <HeaderButton onClick={handleCreateClick}>추가</HeaderButton>
-      )
-    );
-    return () => {
-      setTitle(null);
-      setActions(null);
-    };
-  }, [setTitle, setActions, isEmpty, isSelecting, isDeleting]);
-
   const isFirstLoading = loading && players.length === 0;
 
   // 선수가 없을 때의 안내에는 용병 필터를 보여주지 않습니다.
@@ -257,6 +246,47 @@ const PlayerListPage = ({ teamId }) => {
 
   const toggleAll = () =>
     setSelectedIds((prev) => [...prev.filter((id) => !visibleIds.includes(id)), ...(isAllSelected ? [] : visibleIds)]);
+
+  // toggleAll은 매번 새로 만들어지므로, 헤더를 계속 다시 그리지 않도록 ref로 최신 함수를 부릅니다.
+  const toggleAllRef = useRef(toggleAll);
+  useEffect(() => {
+    toggleAllRef.current = toggleAll;
+  });
+
+  const hasPlayers = players.length > 0;
+  const canSelect = visibleIds.length > 0;
+
+  // 헤더에 제목과 버튼을 표시합니다. 선수가 없으면 본문에 추가 버튼이 있으므로 헤더에서는 숨깁니다.
+  useEffect(() => {
+    setTitle('선수 관리');
+    setActions(
+      isEmpty ? null : isSelecting ? (
+        <>
+          <HeaderButton onClick={() => toggleAllRef.current()} disabled={isDeleting || !canSelect}>
+            {isAllSelected ? '모두 해제' : '모두 선택'}
+          </HeaderButton>
+          <HeaderButton onClick={stopSelecting} disabled={isDeleting}>
+            취소
+          </HeaderButton>
+        </>
+      ) : (
+        <>
+          {hasPlayers && (
+            <HeaderButton onClick={() => setIsSelecting(true)} disabled={isDeleting || !canSelect}>
+              선택
+            </HeaderButton>
+          )}
+          <HeaderButton isPrimary onClick={handleCreateClick}>
+            추가
+          </HeaderButton>
+        </>
+      )
+    );
+    return () => {
+      setTitle(null);
+      setActions(null);
+    };
+  }, [setTitle, setActions, isEmpty, hasPlayers, canSelect, isSelecting, isAllSelected, isDeleting]);
 
   return (
     <div className={isSelecting ? 'pb-24' : 'pb-6'}>
@@ -284,38 +314,26 @@ const PlayerListPage = ({ teamId }) => {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="mt-1.5 flex">
-          <div className="grow min-w-0 pl-4.5 pr-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-            {[{ key: 'ALL', label: '전체', players }, ...groups.filter(isFilterVisible)].map(
-              ({ key, label, players: groupPlayers }) => (
-                // 보이는 칩보다 위아래로 넓게 눌리도록 버튼 높이를 44px로 둡니다.
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setFilter(key)}
-                  aria-pressed={filter === key}
-                  className="h-11 flex items-center shrink-0"
+        <div className="mt-1.5 px-4.5 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          {[{ key: 'ALL', label: '전체', players }, ...groups.filter(isFilterVisible)].map(
+            ({ key, label, players: groupPlayers }) => (
+              // 보이는 칩보다 위아래로 넓게 눌리도록 버튼 높이를 44px로 둡니다.
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                aria-pressed={filter === key}
+                className="h-11 flex items-center shrink-0"
+              >
+                <span
+                  className={`h-7.5 px-3 rounded-full flex items-center text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${
+                    filter === key ? 'bg-white text-black' : 'bg-surface-2 text-ink-2'
+                  }`}
                 >
-                  <span
-                    className={`h-7.5 px-3 rounded-full flex items-center text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${
-                      filter === key ? 'bg-white text-black' : 'bg-surface-2 text-ink-2'
-                    }`}
-                  >
-                    {['ALL', 'GUEST', 'ETC'].includes(key) ? label : key} {groupPlayers.length}
-                  </span>
-                </button>
-              )
-            )}
-          </div>
-          {players.length > 0 && (
-            <button
-              type="button"
-              onClick={isSelecting ? toggleAll : () => setIsSelecting(true)}
-              disabled={isDeleting || visibleIds.length === 0}
-              className="shrink-0 h-11 pl-2 pr-4.5 text-sm font-semibold text-ink-2 hover:text-ink disabled:opacity-40"
-            >
-              {!isSelecting ? '선택' : isAllSelected ? '모두 해제' : '모두 선택'}
-            </button>
+                  {['ALL', 'GUEST', 'ETC'].includes(key) ? label : key} {groupPlayers.length}
+                </span>
+              </button>
+            )
           )}
         </div>
       </div>
