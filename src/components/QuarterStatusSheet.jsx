@@ -18,7 +18,7 @@ const Stat = ({ label, value, unit = '' }) => (
 const QuarterStatusSheet = ({ players, quartersByPlayer, onClose }) => {
   const rows = players
     .map((player) => ({ ...player, quarters: quartersByPlayer[player.id] ?? [] }))
-    .sort((a, b) => a.quarters.length - b.quarters.length || compareNumbers(a.number, b.number));
+    .sort((a, b) => a.quarters.length - b.quarters.length || compareNumbers(a.backNumber, b.backNumber));
 
   const fieldCounts = rows
     .filter((player) => getPositionGroup(player.position) !== 'GK')
@@ -56,7 +56,7 @@ const QuarterStatusSheet = ({ players, quartersByPlayer, onClose }) => {
                   {player.guest ? (
                     <Shirt isGuest isGoalkeeper={getPositionGroup(player.position) === 'GK'} className="w-5 h-5 mx-auto" />
                   ) : (
-                    player.number
+                    player.backNumber
                   )}
                 </span>
                 <span className="text-sm font-semibold text-ink truncate">{player.name}</span>

@@ -19,6 +19,7 @@ import SlotSheet from '../components/SlotSheet';
 import UnassignedPlayers from '../components/UnassignedPlayers';
 import { LOW_SCREEN, PITCH_INSET, PITCH_SIZE } from '../utils/formationLayout';
 import { formatMatch } from '../utils/matchInfo';
+import { toPlayer } from '../utils/players';
 import { compareByPosition, putMatchingFirst } from '../utils/positions';
 import { EMPTY_REFEREES, QUARTERS } from '../utils/quarters';
 import { useMediaQuery } from '../hooks/useMediaQuery.js';
@@ -135,8 +136,7 @@ const FormationPage = ({ team, teamId }) => {
       setPlayersLoading(true);
       try {
         const res = await api.getTeamPlayers(teamId);
-        const playersWithId = res.data.map((p) => ({ ...p, id: p.playerId }));
-        setTeamPlayers(playersWithId);
+        setTeamPlayers(res.data.map(toPlayer));
       } catch (err) {
         console.error(err.response?.data?.message || '선수 목록을 불러오는 데 실패했습니다.');
       } finally {

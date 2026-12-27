@@ -18,6 +18,7 @@ import PositionTag from '../components/common/PositionTag';
 import Shirt from '../components/Shirt';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
 import { useSelection } from '../hooks/useSelection';
+import { toPlayer } from '../utils/players';
 import { compareNumbers, getPositionGroup } from '../utils/positions';
 
 const PLAYER_GROUPS = [
@@ -91,12 +92,7 @@ const PlayerListPage = ({ teamId }) => {
     setError('');
     try {
       const res = await api.getTeamPlayers(teamId);
-      // 서버는 요청에서 backNumber, 응답에서 number를 씁니다. 화면에서는 backNumber로 맞춥니다.
-      const playersWithConsistentData = res.data.map((player) => ({
-        ...player,
-        backNumber: player.number,
-      }));
-      setPlayers(playersWithConsistentData);
+      setPlayers(res.data.map(toPlayer));
     } catch (err) {
       setError(err.response?.data?.message || '선수 목록을 불러오는 데 실패했습니다.');
     } finally {
@@ -114,7 +110,7 @@ const PlayerListPage = ({ teamId }) => {
       backNumber: formData.backNumber, // 용병은 undefined라 요청에서 빠집니다.
     };
 
-    const playerId = editingPlayer?.playerId;
+    const playerId = editingPlayer?.id;
 
     try {
       if (playerId) {
@@ -142,7 +138,7 @@ const PlayerListPage = ({ teamId }) => {
     setIsDeleting(true);
 
     try {
-      await api.deletePlayers(teamId, targets.map(({ playerId }) => playerId));
+      await api.deletePlayers(teamId, targets.map(({ id }) => id));
       toast.success(
         targets.length === 1 ? `${targets[0].name} 선수를 삭제했습니다.` : `선수 ${targets.length}명을 삭제했습니다.`
       );
@@ -201,8 +197,8 @@ const PlayerListPage = ({ teamId }) => {
     .filter((group) => group.players.length > 0);
 
   // 검색이나 필터를 바꿔도 고른 선수는 유지하고, '모두 선택'은 지금 보이는 선수에게만 적용합니다.
-  const selectedPlayers = players.filter(({ playerId }) => selectedIds.includes(playerId));
-  const visibleIds = visibleGroups.flatMap((group) => group.players.map(({ playerId }) => playerId));
+  const selectedPlayers = players.filter(({ id }) => selectedIds.includes(id));
+  const visibleIds = visibleGroups.flatMap((group) => group.players.map(({ id }) => id));
   const isAllSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
 
   const toggleAll = () =>
@@ -264,7 +260,7 @@ const PlayerListPage = ({ teamId }) => {
     <div className={isSelecting ? 'pb-24' : 'pb-6'}>
       <LoadingOverlay
         isActive={isSubmitting}
-        mainText={editingPlayer?.playerId ? '선수 정보 수정 중...' : '새 선수 등록 중...'}
+        mainText={editingPlayer ? '선수 정보 수정 중...' : '새 선수 등록 중...'}
         subText="잠시만 기다려주세요."
       />
       <LoadingOverlay
@@ -333,18 +329,18 @@ const PlayerListPage = ({ teamId }) => {
             {groupPlayers.map((player) =>
               isSelecting ? (
                 <SelectableItem
-                  key={player.playerId}
+                  key={player.id}
                   name={player.name}
-                  isSelected={selectedIds.includes(player.playerId)}
+                  isSelected={selectedIds.includes(player.id)}
                   disabled={isDeleting}
-                  onToggle={() => toggleSelected(player.playerId)}
+                  onToggle={() => toggleSelected(player.id)}
                   className="py-2.75 flex items-center gap-3"
                   checkClassName="ml-1 size-6 shrink-0 *:size-4"
                 >
                   <PlayerInfo player={player} />
                 </SelectableItem>
               ) : (
-                <div key={player.playerId} className="flex items-center">
+                <div key={player.id} className="flex items-center">
                   {/* 점 세 개 버튼을 뺀 영역을 누르면 바로 수정합니다. */}
                   <button
                     type="button"

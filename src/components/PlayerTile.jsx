@@ -11,7 +11,7 @@ const PlayerTile = ({ player, quarters = [], className = 'bg-surface-1', ...prop
     className={`h-12.5 pl-2 pr-3 rounded-control flex items-center gap-2 text-left transition-colors duration-150 ${className}`}
   >
     <Shirt
-      number={player.number}
+      number={player.backNumber}
       isGoalkeeper={getPositionGroup(player.position) === 'GK'}
       isGuest={player.guest}
       className="w-7.5 h-7.5"

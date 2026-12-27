@@ -46,7 +46,6 @@ const createSnapshot = (formationsByQuarter, referees) =>
 const EMPTY_SNAPSHOT = createSnapshot({}, {});
 
 export const useFormationDrag = (referees) => {
-  const [initialFormation] = useState(calculateInitialFormation);
   const [formationsByQuarter, setFormationsByQuarter] = useState({
     1: calculateInitialFormation(),
   });
@@ -104,15 +103,13 @@ export const useFormationDrag = (referees) => {
         const newX = p.coordX / 10;
         const newY = p.coordY / 10;
 
-        const positionKey = findZoneKeyByCoordinates(newX, newY);
         newFormationsByQuarter[quarter].push({
           id: newFormationsByQuarter[quarter].length + 1,
           dbPlayerId: p.playerId,
           name: p.playerName || playerInfo?.name || 'Unknown',
           backNumber: p.playerBackNumber || playerInfo?.backNumber,
           guest: p.playerGuest ?? playerInfo?.guest ?? false,
-          position: positionKey,
-          posKey: positionKey,
+          posKey: findZoneKeyByCoordinates(newX, newY),
           x: newX,
           y: newY,
         });
@@ -143,7 +140,7 @@ export const useFormationDrag = (referees) => {
                 ...p,
                 dbPlayerId: player.id || null,
                 name: player.name || 'PLAYER',
-                backNumber: player.guest ? undefined : player.backNumber || player.number || '+',
+                backNumber: player.guest ? undefined : player.backNumber || '+',
                 guest: !!player.guest,
               }
             : p
@@ -173,7 +170,6 @@ export const useFormationDrag = (referees) => {
               ...player,
               x: targetPlayer.x,
               y: targetPlayer.y,
-              position: targetPosKey,
               posKey: targetPosKey,
             };
           }
@@ -186,7 +182,6 @@ export const useFormationDrag = (referees) => {
               ...player,
               x: draggedPlayerInitialPos.x,
               y: draggedPlayerInitialPos.y,
-              position: originalPosKey,
               posKey: originalPosKey,
             };
           }
@@ -293,7 +288,7 @@ export const useFormationDrag = (referees) => {
       // 다른 선수 아이콘 위에 놓으면 자리를 바꿉니다.
       const overlappingPlayer = otherPlayers.find(
         (player) =>
-          player.position !== 'GK' &&
+          player.posKey !== 'GK' &&
           Math.abs(player.x - drop.x) < SWAP_THRESHOLD &&
           Math.abs(player.y - drop.y) < SWAP_THRESHOLD
       );
@@ -305,8 +300,8 @@ export const useFormationDrag = (referees) => {
       // 구역에 이미 선수가 있으면 자리를 바꾸고, 비어 있으면 그 위치로 옮깁니다.
       const occupyingPlayer = otherPlayers.find((player) => player.posKey === targetPosKey);
       if (!occupyingPlayer) {
-        updatePlayer(finalDraggingId, { ...drop, position: targetPosKey, posKey: targetPosKey });
-      } else if (occupyingPlayer.position === 'GK') {
+        updatePlayer(finalDraggingId, { ...drop, posKey: targetPosKey });
+      } else if (occupyingPlayer.posKey === 'GK') {
         returnToStart();
       } else {
         handlePlayerSwap(finalDraggingId, occupyingPlayer.id, targetPosKey, originalPosKey, initialPosition);
@@ -318,7 +313,7 @@ export const useFormationDrag = (referees) => {
   const handleMouseDown = useCallback(
     (e, id) => {
       const playerToDrag = formationRef.current.find((p) => p.id === id);
-      if (!playerToDrag || playerToDrag.position === 'GK') return;
+      if (!playerToDrag || playerToDrag.posKey === 'GK') return;
 
       // 드래그 시작 시점의 화면 좌표(clientX, clientY)도 함께 저장합니다.
       startPositionRef.current = {
@@ -351,10 +346,10 @@ export const useFormationDrag = (referees) => {
 
   // 1쿼터의 기본 배치만 있는 처음 상태로 되돌립니다.
   const resetFormation = useCallback(() => {
-    setFormationsByQuarter({ 1: initialFormation });
+    setFormationsByQuarter({ 1: calculateInitialFormation() });
     setActiveQuarter(1);
     setSavedSnapshot(EMPTY_SNAPSHOT);
-  }, [initialFormation]);
+  }, []);
 
   return {
     formationsByQuarter,
