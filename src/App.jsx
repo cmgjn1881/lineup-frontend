@@ -18,6 +18,7 @@ import TeamDetailSkeleton from './components/TeamDetailSkeleton';
 import TeamRoute from './components/TeamRoute';
 import ScrollToTop from './components/ScrollToTop';
 import KakaoCallback from './pages/KakaoCallback';
+import GoogleCallback from './pages/GoogleCallback';
 import Header from './components/common/Header';
 import HeaderActionsProvider from './context/HeaderActionsContext.jsx';
 import FooterNav from './components/common/FooterNav';
@@ -77,7 +78,7 @@ const AppContent = () => {
   const location = useLocation();
   const isFormationPage = location.pathname.includes('/formation');
   const isLoginPage = location.pathname === '/';
-  const hasHeader = !isLoginPage && !location.pathname.startsWith('/kakao/');
+  const hasHeader = !isLoginPage && !/^\/(kakao|google)\//.test(location.pathname);
   const hasFooter = /^\/(teams|profile)\/?$/.test(location.pathname); // 하단 메뉴는 홈과 내 정보에만 있습니다.
   const mainRef = useRef(null);
 
@@ -116,6 +117,10 @@ const router = createHashRouter([
       {
         path: 'kakao/callback',
         element: <KakaoCallback />,
+      },
+      {
+        path: 'google/callback',
+        element: <GoogleCallback />,
       },
       // 2. 인증이 필요한 보호된 라우트 (각각 ProtectedRoute로 감싸줍니다)
       {

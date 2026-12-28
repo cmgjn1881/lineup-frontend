@@ -110,8 +110,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // 카카오 인가 코드가 URL에 포함되므로 캐시에 남기지 않습니다.
-  if (url.pathname.startsWith('/kakao-redirect')) return;
+  // 카카오 인가 코드나 구글 토큰이 URL에 포함되므로 캐시에 남기지 않습니다.
+  if (/^\/(kakao|google)-redirect/.test(url.pathname)) return;
 
   if (request.mode === 'navigate') {
     // 앱 화면(HashRouter)은 '/' 하나뿐입니다. 다른 HTML 파일이 index.html 캐시를 덮어쓰지 않도록 제외합니다.

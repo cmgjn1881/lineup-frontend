@@ -4,6 +4,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
 import FormationThumbnail from '../components/FormationThumbnail';
+import GoogleLoginButton from '../components/GoogleLoginButton';
 import InstallGuide from '../components/InstallGuide';
 import KakaoLoginButton from '../components/KakaoLoginButton';
 import { PRIVACY_POLICY_URL } from '../utils/links';
@@ -38,6 +39,7 @@ const LoginPage = () => (
       />
       <div className="mt-auto pt-5 shrink-0">
         <KakaoLoginButton />
+        <GoogleLoginButton />
         <Link
           to="/teams"
           className="mt-1.5 h-11 flex items-center justify-center text-sm text-ink-2 hover:text-ink transition duration-150"

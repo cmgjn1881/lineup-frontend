@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>구글 로그인 리다이렉트</title>
+    <!-- 바로 앱으로 이동하므로, 시작 화면과 같은 검은 배경만 보여줍니다. -->
+    <style>
+      html {
+        background: #000;
+      }
+    </style>
+    <script>
+      // 구글은 결과를 # 뒤에 붙여 돌려줍니다. 토큰이 방문 기록에 남지 않도록 replace로 이동합니다.
+      const result = window.location.hash.slice(1) || window.location.search.slice(1);
+      if (result) localStorage.setItem('google-result', result);
+      window.location.replace('/#/google/callback');
+    </script>
+  </head>
+  <body></body>
+</html>
