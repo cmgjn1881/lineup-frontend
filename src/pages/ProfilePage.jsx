@@ -7,8 +7,8 @@ import { useAuth } from '../context/useAuth';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import KakaoIcon from '../components/KakaoIcon';
 import Mascot from '../components/Mascot';
+import { PRIVACY_POLICY_URL } from '../utils/links';
 
-const PRIVACY_POLICY_URL = 'https://sites.google.com/view/squadbuilder-privacypolicy';
 const ROW = 'flex items-center gap-3 w-full min-h-13 px-4 text-left text-body font-medium';
 const PRESSABLE = 'transition-colors duration-150 hover:bg-surface-2 active:bg-surface-2';
 

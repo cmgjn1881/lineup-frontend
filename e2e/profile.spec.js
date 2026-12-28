@@ -29,7 +29,7 @@ test('계정 정보와 개인정보처리방침 링크를 보여준다', async (
   await expect(page.getByText('테스터', { exact: true })).toBeVisible();
   await expect(page.getByText('카카오 계정으로 로그인')).toBeVisible();
   await expect(page.getByText('tester@example.com')).toBeVisible();
-  await expect(page.getByRole('link', { name: '개인정보처리방침' })).toHaveAttribute('href', /privacypolicy/);
+  await expect(page.getByRole('link', { name: '개인정보처리방침' })).toHaveAttribute('href', '/privacy.html');
 });
 
 for (const [menu, message] of [

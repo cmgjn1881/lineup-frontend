@@ -67,5 +67,16 @@ for (const height of [553, 667, 844]) {
     await page.goto('/');
     await expect(button(page, '카카오로 시작하기')).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('link', { name: '로그인 없이 둘러보기' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('link', { name: '개인정보처리방침' })).toBeInViewport({ ratio: 1 });
   });
 }
+
+test('첫 화면에서 개인정보처리방침을 열 수 있다', async ({ page }) => {
+  await page.goto('/');
+  const [policy] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('link', { name: '개인정보처리방침' }).click(),
+  ]);
+  await expect(policy).toHaveURL(/\/privacy\.html$/);
+  await expect(policy.getByRole('heading', { name: '개인정보처리방침', exact: true })).toBeVisible();
+});
