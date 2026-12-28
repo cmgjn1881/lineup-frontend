@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import GoogleIcon from '../components/GoogleIcon';
 import KakaoIcon from '../components/KakaoIcon';
 import Mascot from '../components/Mascot';
 import { PRIVACY_POLICY_URL } from '../utils/links';
@@ -15,6 +16,12 @@ const PRESSABLE = 'transition-colors duration-150 hover:bg-surface-2 active:bg-s
 const KakaoBadge = () => (
   <span className="w-4 h-4 grid place-items-center rounded-full bg-kakao text-[#191600] shrink-0">
     <KakaoIcon size={10} />
+  </span>
+);
+
+const GoogleBadge = () => (
+  <span className="w-4 h-4 grid place-items-center rounded-full bg-white shrink-0">
+    <GoogleIcon size={10} />
   </span>
 );
 
@@ -46,7 +53,7 @@ const GuestInfo = () => (
 );
 
 const ProfilePage = () => {
-  const { isAuthenticated, userName, userEmail, isSocial, logout, executeWithdraw } = useAuth();
+  const { isAuthenticated, userName, userEmail, isSocial, socialProvider, logout, executeWithdraw } = useAuth();
   const [openDialog, setOpenDialog] = useState(null); // 'logout' | 'withdraw' | null
 
   const closeDialog = () => setOpenDialog(null);
@@ -75,8 +82,8 @@ const ProfilePage = () => {
             <p className="text-[17px] leading-snug font-bold tracking-tight text-ink truncate">{userName}</p>
             {isSocial && (
               <p className="mt-0.5 flex items-center gap-1.25 text-[13px] text-ink-3">
-                <KakaoBadge />
-                카카오 계정으로 로그인
+                {socialProvider === 'google' ? <GoogleBadge /> : <KakaoBadge />}
+                {socialProvider === 'google' ? '구글' : '카카오'} 계정으로 로그인
               </p>
             )}
           </div>

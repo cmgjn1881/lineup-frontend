@@ -11,6 +11,9 @@ const IN_APP_PATTERN = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|NAVER\(inapp|DaumAp
 const isInstalledApp = () =>
   window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
+// 카카오톡, 인스타그램 등 앱 안의 브라우저인지 확인합니다.
+export const isInAppBrowser = () => IN_APP_PATTERN.test(navigator.userAgent);
+
 // 표시할 안내 종류를 반환합니다. 안내가 필요 없는 환경(PC, 설치된 앱 등)이면 null입니다.
 // 'android' | 'ios-safari' | 'ios-browser' | 'ios-kakao' | 'ios-inapp'
 export const getInstallGuideType = () => {

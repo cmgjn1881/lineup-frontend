@@ -66,6 +66,7 @@ for (const height of [553, 667, 844]) {
     await page.setViewportSize({ width: 375, height });
     await page.goto('/');
     await expect(button(page, '카카오로 시작하기')).toBeInViewport({ ratio: 1 });
+    await expect(button(page, '구글로 시작하기')).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('link', { name: '로그인 없이 둘러보기' })).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('link', { name: '개인정보처리방침' })).toBeInViewport({ ratio: 1 });
   });

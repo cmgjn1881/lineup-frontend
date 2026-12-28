@@ -124,11 +124,11 @@ export class ApiClient {
 
   // 계정 API
   withdraw = () => this.client.delete('/auth/withdraw', { data: {} });
-  // provider('kakao' 등)와 그곳에서 받은 액세스 토큰을 보내 서비스 토큰을 받습니다.
-  socialLogin = (provider, accessToken) =>
+  // 로그인 수단에서 받은 토큰을 보내 서비스 토큰을 받습니다. 카카오는 액세스 토큰, 구글은 ID 토큰입니다.
+  socialLogin = (provider, token) =>
     this.client.post(
       `/auth/social-login`,
-      { provider, accessToken },
+      provider === 'google' ? { provider, idToken: token } : { provider, accessToken: token },
       {
         // 남아 있던 만료된 토큰 때문에 401이 되지 않도록 비웁니다.
         headers: { Authorization: null },
