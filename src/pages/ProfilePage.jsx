@@ -53,7 +53,7 @@ const GuestInfo = () => (
 );
 
 const ProfilePage = () => {
-  const { isAuthenticated, userName, userEmail, isSocial, socialProvider, logout, executeWithdraw } = useAuth();
+  const { isAuthenticated, userName, userEmail, socialProvider, logout, executeWithdraw } = useAuth();
   const [openDialog, setOpenDialog] = useState(null); // 'logout' | 'withdraw' | null
 
   const closeDialog = () => setOpenDialog(null);
@@ -80,12 +80,10 @@ const ProfilePage = () => {
           </div>
           <div className="min-w-0">
             <p className="text-[17px] leading-snug font-bold tracking-tight text-ink truncate">{userName}</p>
-            {isSocial && (
-              <p className="mt-0.5 flex items-center gap-1.25 text-[13px] text-ink-3">
-                {socialProvider === 'google' ? <GoogleBadge /> : <KakaoBadge />}
-                {socialProvider === 'google' ? '구글' : '카카오'} 계정으로 로그인
-              </p>
-            )}
+            <p className="mt-0.5 flex items-center gap-1.25 text-[13px] text-ink-3">
+              {socialProvider === 'google' ? <GoogleBadge /> : <KakaoBadge />}
+              {socialProvider === 'google' ? '구글' : '카카오'} 계정으로 로그인
+            </p>
           </div>
         </div>
       ) : (

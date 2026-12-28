@@ -17,7 +17,6 @@ let requests;
 test.beforeEach(async ({ page }) => {
   await login(page);
   await page.addInitScript(() => {
-    localStorage.setItem('isSocial', 'true');
     localStorage.setItem('userEmail', 'tester@example.com');
   });
   await mockApi(page);

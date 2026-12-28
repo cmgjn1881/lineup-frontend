@@ -1,7 +1,12 @@
 // src/hooks/useFormationDrag.js
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { SLOT_ZONES_BOUNDS, calculateInitialFormation, findZoneKeyByCoordinates } from '../utils/formationConstants';
+import {
+  SLOT_ZONES_BOUNDS,
+  calculateInitialFormation,
+  fillMissingSlots,
+  findZoneKeyByCoordinates,
+} from '../utils/formationConstants';
 import { QUARTERS } from '../utils/quarters';
 
 const DRAG_THRESHOLD_PX = 3; // 이 거리보다 많이 움직여야 드래그로 봅니다.
@@ -115,14 +120,20 @@ export const useFormationDrag = (referees) => {
         });
       });
 
+      // 배정했던 선수를 삭제하면 서버의 배치에서도 빠지므로, 다른 선수를 넣을 수 있게 빈 자리로 채웁니다.
+      Object.entries(newFormationsByQuarter).forEach(([quarter, formation]) => {
+        newFormationsByQuarter[quarter] = fillMissingSlots(formation);
+      });
+      const firstQuarter = Number(Object.keys(newFormationsByQuarter)[0] ?? 1);
+      newFormationsByQuarter[firstQuarter] ??= calculateInitialFormation(); // 모든 선수가 삭제된 라인업
+
       setFormationsByQuarter(newFormationsByQuarter);
 
       // 불러온 상태를 저장된 상태로 기록하여, 이후 변경 사항만 감지합니다.
       setSavedSnapshot(createSnapshot(newFormationsByQuarter, loadedReferees));
 
       // 저장된 첫 쿼터부터 보여줍니다.
-      const firstQuarter = Object.keys(newFormationsByQuarter)[0] || 1;
-      setActiveQuarter(parseInt(firstQuarter));
+      setActiveQuarter(firstQuarter);
     },
     []
   );

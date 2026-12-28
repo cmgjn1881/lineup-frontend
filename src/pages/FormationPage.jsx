@@ -53,6 +53,7 @@ const FormationPage = ({ team, teamId }) => {
 
   const [teamPlayers, setTeamPlayers] = useState([]);
   const [playersLoading, setPlayersLoading] = useState(true);
+  const [isPlayersFailed, setIsPlayersFailed] = useState(false);
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [pickedPlayer, setPickedPlayer] = useState(null); // 목록에서 골라 배정할 자리를 기다리는 선수
   const isLowScreen = useMediaQuery(LOW_SCREEN);
@@ -130,21 +131,26 @@ const FormationPage = ({ team, teamId }) => {
   const matchSummary = formatMatch(currentMatch);
 
   // 컴포넌트 마운트 시 팀 선수 목록을 불러옵니다.
-  useEffect(() => {
-    const fetchTeamPlayers = async () => {
-      if (!teamId) return;
-      setPlayersLoading(true);
-      try {
-        const res = await api.getTeamPlayers(teamId);
-        setTeamPlayers(res.data.map(toPlayer));
-      } catch (err) {
-        console.error(err.response?.data?.message || '선수 목록을 불러오는 데 실패했습니다.');
-      } finally {
-        setPlayersLoading(false);
-      }
-    };
-    fetchTeamPlayers();
+  const fetchTeamPlayers = useCallback(async () => {
+    if (!teamId) return;
+    setPlayersLoading(true);
+    try {
+      const res = await api.getTeamPlayers(teamId);
+      setTeamPlayers(res.data.map(toPlayer));
+      setIsPlayersFailed(false);
+    } catch (err) {
+      console.error(err.response?.data?.message || '선수 목록을 불러오는 데 실패했습니다.');
+      setIsPlayersFailed(true);
+    } finally {
+      setPlayersLoading(false);
+    }
   }, [api, teamId]);
+
+  useEffect(() => {
+    fetchTeamPlayers();
+  }, [fetchTeamPlayers]);
+
+  const handleRetryPlayers = isPlayersFailed ? fetchTeamPlayers : undefined;
 
   // 주소에 포메이션 ID가 있으면(팀 화면의 썸네일, 새로고침 등) 그 포메이션을 엽니다.
   useEffect(() => {
@@ -347,6 +353,7 @@ const FormationPage = ({ team, teamId }) => {
             <UnassignedPlayers
               players={unassignedPlayers}
               loading={playersLoading || isOpening}
+              onRetry={handleRetryPlayers}
               pickedId={pickedPlayer?.id}
               onPick={selectedSlot ? handleSelectForSlot : setPickedPlayer}
               selectedSlot={selectedSlot}
@@ -371,6 +378,7 @@ const FormationPage = ({ team, teamId }) => {
           slot={selectedSlot}
           players={unassignedPlayers}
           loading={playersLoading}
+          onRetry={handleRetryPlayers}
           quartersByPlayer={quartersByPlayer}
           onSelect={handleSelectForSlot}
           onRemove={handleRemoveFromSlot}
@@ -381,6 +389,7 @@ const FormationPage = ({ team, teamId }) => {
       {isStatusOpen && (
         <QuarterStatusSheet
           players={teamPlayers}
+          onRetry={handleRetryPlayers}
           quartersByPlayer={quartersByPlayer}
           onClose={() => setIsStatusOpen(false)}
         />

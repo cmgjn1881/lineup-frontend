@@ -1,7 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { button, login, mockApi } from './helpers';
 
-const setKakaoCode = (page) => page.addInitScript(() => localStorage.setItem('kakao-code', 'code'));
+// 카카오에서 돌아온 상태
+const setKakaoCode = (page) =>
+  page.addInitScript(() => {
+    localStorage.setItem('kakao-request', JSON.stringify({ state: 'state' }));
+    localStorage.setItem('kakao-result', 'code=code&state=state');
+  });
 
 test('앱 파일을 받는 동안 로고가 있는 첫 화면이 보이고, 준비되면 사라진다', async ({ page }) => {
   await login(page);

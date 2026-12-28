@@ -3,20 +3,14 @@
 import axios from 'axios';
 import { useContext } from 'react';
 import { AuthContext } from '../context/AuthContextDefinition';
+import { addTokenRefresh } from './tokenRefresh';
 
 export const API_BASE_URL = `${import.meta.env.VITE_API_BASE_URL}/api`;
 export const FORMATION_PAGE_SIZE = 20; // 팀당 라인업이 최대 100개라 요청은 5번 이내입니다. (서버 허용: 1~50)
 
 export class ApiClient {
-  // refreshTokens: 새로 받은 토큰을 저장하는 함수, logout: 세션이 만료되면 부르는 함수
-  constructor(refreshTokens, logout) {
-    this.refreshTokens = refreshTokens;
-    this.logout = logout;
-
-    // 여러 요청이 한꺼번에 만료돼도 재발급은 한 번만 하고, 나머지는 여기서 기다립니다.
-    this.isRefreshing = false;
-    this.failedQueue = [];
-
+  // saveTokens: 새로 받은 토큰을 저장하는 함수, logout: 세션이 만료되면 부르는 함수
+  constructor(saveTokens, logout) {
     this.client = axios.create({
       baseURL: API_BASE_URL,
       headers: { 'Content-Type': 'application/json' },
@@ -31,69 +25,11 @@ export class ApiClient {
       return config;
     });
 
-    // 401로 응답하면 토큰을 재발급받아 다시 요청합니다.
-    this.client.interceptors.response.use(
-      (response) => response,
-      async (error) => {
-        const processFailedQueue = (error, token = null) => {
-          this.failedQueue.forEach((prom) => {
-            if (error) {
-              prom.reject(error);
-            } else {
-              prom.resolve(token);
-            }
-          });
-          this.failedQueue = [];
-        };
-
-        const addFailedRequest = (originalRequest) => {
-          return new Promise((resolve, reject) => {
-            this.failedQueue.push({ resolve, reject, originalRequest });
-          });
-        };
-
-        const originalRequest = error.config;
-
-        if (error.response && error.response.status === 401 && !originalRequest._retry) {
-          if (this.isRefreshing) {
-            const newAccessToken = await addFailedRequest(originalRequest);
-            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-            return this.client(originalRequest);
-          }
-
-          originalRequest._retry = true;
-          this.isRefreshing = true;
-
-          const refreshToken = localStorage.getItem('refreshToken');
-
-          if (refreshToken) {
-            try {
-              const refreshResponse = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
-              const { accessToken: newAccessToken, refreshToken: newRefreshToken } = refreshResponse.data;
-
-              this.refreshTokens(newAccessToken, newRefreshToken);
-              processFailedQueue(null, newAccessToken);
-              originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-
-              return this.client(originalRequest);
-            } catch (refreshError) {
-              processFailedQueue(refreshError, null);
-              // 서버가 토큰을 거부했을 때(401)만 로그아웃합니다. 서버 오류나 네트워크 끊김이면 로그인을 유지하고 다음 요청에서 다시 시도합니다.
-              if (refreshError.response?.status === 401) this.logout('session_expired');
-              return Promise.reject(refreshError);
-            } finally {
-              this.isRefreshing = false;
-            }
-          } else {
-            // Refresh Token이 없으면 로그아웃 처리
-            this.isRefreshing = false;
-            this.logout('session_expired');
-          }
-        }
-
-        return Promise.reject(error);
-      }
-    );
+    addTokenRefresh(this.client, {
+      refreshUrl: `${API_BASE_URL}/auth/refresh`,
+      saveTokens,
+      onExpired: () => logout('session_expired'),
+    });
   }
 
   // API 엔드포인트 호출 메서드
