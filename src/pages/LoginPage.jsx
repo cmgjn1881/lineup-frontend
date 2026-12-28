@@ -6,6 +6,7 @@ import BrandLogo from '../components/BrandLogo';
 import FormationThumbnail from '../components/FormationThumbnail';
 import InstallGuide from '../components/InstallGuide';
 import KakaoLoginButton from '../components/KakaoLoginButton';
+import { PRIVACY_POLICY_URL } from '../utils/links';
 
 // 예시로 보여주는 4-3-3 배치: [x(%), y(%), 등번호]
 const EXAMPLE_POINTS = [
@@ -43,6 +44,14 @@ const LoginPage = () => (
         >
           로그인 없이 둘러보기
         </Link>
+        <a
+          href={PRIVACY_POLICY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="h-8 flex items-center justify-center text-label text-ink-2 underline underline-offset-2 hover:text-ink transition duration-150"
+        >
+          개인정보처리방침
+        </a>
       </div>
     </div>
     {/* 기기별 앱 설치/홈 화면 추가 안내 */}
