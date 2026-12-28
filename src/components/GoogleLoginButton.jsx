@@ -1,6 +1,6 @@
 import React from 'react';
 import toast from 'react-hot-toast';
-import { GOOGLE_CLIENT_ID, startGoogleLogin } from '../utils/googleLogin';
+import { GOOGLE_CLIENT_ID, googleLogin } from '../utils/googleLogin';
 import { isInAppBrowser } from '../utils/installGuide';
 import GoogleIcon from './GoogleIcon';
 
@@ -11,7 +11,7 @@ const GoogleLoginButton = () => {
       toast.error('앱 안에서는 구글 로그인을 할 수 없어요. Safari나 Chrome에서 열어 주세요.');
       return;
     }
-    startGoogleLogin();
+    googleLogin.start();
   };
 
   // 환경 변수가 없는 배포에서는 구글 오류 화면으로 보내지 않도록 버튼을 숨깁니다.

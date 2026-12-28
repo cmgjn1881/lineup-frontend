@@ -17,8 +17,7 @@ import PlayerListSkeleton from './components/PlayerListSkeleton';
 import TeamDetailSkeleton from './components/TeamDetailSkeleton';
 import TeamRoute from './components/TeamRoute';
 import ScrollToTop from './components/ScrollToTop';
-import KakaoCallback from './pages/KakaoCallback';
-import GoogleCallback from './pages/GoogleCallback';
+import SocialCallback from './pages/SocialCallback';
 import Header from './components/common/Header';
 import HeaderActionsProvider from './context/HeaderActionsContext.jsx';
 import FooterNav from './components/common/FooterNav';
@@ -116,11 +115,11 @@ const router = createHashRouter([
       },
       {
         path: 'kakao/callback',
-        element: <KakaoCallback />,
+        element: <SocialCallback provider="kakao" />,
       },
       {
         path: 'google/callback',
-        element: <GoogleCallback />,
+        element: <SocialCallback provider="google" />,
       },
       // 2. 인증이 필요한 보호된 라우트 (각각 ProtectedRoute로 감싸줍니다)
       {

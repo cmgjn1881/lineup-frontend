@@ -8,7 +8,7 @@ import { requireGoogleConsent } from '../utils/googleLogin';
 import { AuthContext } from './AuthContextDefinition';
 
 // 로그인할 때 저장하는 값. 토큰은 ApiClient가 요청할 때마다 여기서 바로 읽습니다.
-const STORAGE_KEYS = ['accessToken', 'refreshToken', 'userId', 'userName', 'userEmail', 'isSocial', 'socialProvider'];
+const STORAGE_KEYS = ['accessToken', 'refreshToken', 'userId', 'userName', 'userEmail', 'socialProvider'];
 
 export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(
@@ -16,7 +16,6 @@ export const AuthProvider = ({ children }) => {
   );
   const [userName, setUserName] = useState(() => localStorage.getItem('userName'));
   const [userEmail, setUserEmail] = useState(() => localStorage.getItem('userEmail'));
-  const [isSocial, setIsSocial] = useState(() => localStorage.getItem('isSocial') === 'true');
   // 'kakao' | 'google'. 구글 로그인이 생기기 전에 로그인한 사용자는 값이 없으며 모두 카카오입니다.
   const [socialProvider, setSocialProvider] = useState(() => localStorage.getItem('socialProvider') ?? 'kakao');
 
@@ -24,7 +23,6 @@ export const AuthProvider = ({ children }) => {
     STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
     setUserName(null);
     setUserEmail(null);
-    setIsSocial(false);
     setIsAuthenticated(false);
   }, []);
 
@@ -52,31 +50,29 @@ export const AuthProvider = ({ children }) => {
     [clearAuthData]
   );
 
-  const refreshTokens = useCallback((accessToken, refreshToken) => {
+  const saveTokens = useCallback((accessToken, refreshToken) => {
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', refreshToken);
   }, []);
 
   // 소셜 로그인으로 받은 서비스 토큰과 사용자 정보를 저장합니다. 이메일은 없을 수 있습니다.
   const loginWithToken = useCallback(
-    (accessToken, refreshToken, userId, username, email, provider) => {
-      refreshTokens(accessToken, refreshToken);
+    ({ accessToken, refreshToken, userId, username, email }, provider) => {
+      saveTokens(accessToken, refreshToken);
       localStorage.setItem('userId', userId);
       localStorage.setItem('userName', username);
-      localStorage.setItem('isSocial', 'true');
       localStorage.setItem('socialProvider', provider);
       if (email) localStorage.setItem('userEmail', email);
 
       setUserName(username);
       if (email) setUserEmail(email);
-      setIsSocial(true);
       setSocialProvider(provider);
       setIsAuthenticated(true);
     },
-    [refreshTokens]
+    [saveTokens]
   );
 
-  const api = useMemo(() => new ApiClient(refreshTokens, logout), [refreshTokens, logout]);
+  const api = useMemo(() => new ApiClient(saveTokens, logout), [saveTokens, logout]);
 
   const executeWithdraw = useCallback(async () => {
     try {
@@ -102,13 +98,12 @@ export const AuthProvider = ({ children }) => {
       isAuthenticated,
       userEmail,
       userName,
-      isSocial,
       socialProvider,
       loginWithToken,
       logout,
       executeWithdraw,
     }),
-    [api, isAuthenticated, userEmail, userName, isSocial, socialProvider, loginWithToken, logout, executeWithdraw]
+    [api, isAuthenticated, userEmail, userName, socialProvider, loginWithToken, logout, executeWithdraw]
   );
 
   return <AuthContext.Provider value={authContextValue}>{children}</AuthContext.Provider>;
