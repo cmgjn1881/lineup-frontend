@@ -7,6 +7,14 @@ import { AuthContext } from '../context/AuthContextDefinition';
 export const API_BASE_URL = `${import.meta.env.VITE_API_BASE_URL}/api`;
 export const FORMATION_PAGE_SIZE = 20; // 팀당 라인업이 최대 100개라 요청은 5번 이내입니다. (서버 허용: 1~50)
 
+// 로그인 정보는 모든 탭이 함께 쓰고 재발급 토큰은 한 번만 쓸 수 있으므로, 여러 탭이 동시에 재발급하지 않게 차례로 실행합니다.
+// 앞선 탭이 멈춰도 계속 기다리지는 않습니다. (구형 브라우저에서는 바로 실행)
+const LOCK_TIMEOUT_MS = 60 * 1000;
+const runOneTabAtATime = (task) =>
+  navigator.locks
+    ? navigator.locks.request('token-refresh', { signal: AbortSignal.timeout?.(LOCK_TIMEOUT_MS) }, task)
+    : task();
+
 export class ApiClient {
   // refreshTokens: 새로 받은 토큰을 저장하는 함수, logout: 세션이 만료되면 부르는 함수
   constructor(refreshTokens, logout) {
@@ -68,10 +76,9 @@ export class ApiClient {
 
           if (refreshToken) {
             try {
-              const refreshResponse = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
-              const { accessToken: newAccessToken, refreshToken: newRefreshToken } = refreshResponse.data;
-
-              this.refreshTokens(newAccessToken, newRefreshToken);
+              const newAccessToken = await runOneTabAtATime(() =>
+                this.getNewAccessToken(originalRequest.headers.Authorization)
+              );
               processFailedQueue(null, newAccessToken);
               originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
 
@@ -95,6 +102,18 @@ export class ApiClient {
       }
     );
   }
+
+  // 새 Access Token을 돌려줍니다. 기다리는 동안 다른 탭이 재발급했으면 그 토큰을 씁니다.
+  getNewAccessToken = async (usedAuthorization) => {
+    const storedToken = localStorage.getItem('accessToken');
+    if (storedToken && usedAuthorization !== `Bearer ${storedToken}`) return storedToken;
+
+    const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+      refreshToken: localStorage.getItem('refreshToken'),
+    });
+    this.refreshTokens(data.accessToken, data.refreshToken);
+    return data.accessToken;
+  };
 
   // API 엔드포인트 호출 메서드
   // 팀 관리 API

@@ -323,3 +323,80 @@ test.describe('바텀 시트를 끌어서 닫기', () => {
     await expect(sheet(page)).toBeHidden();
   });
 });
+
+test.describe('배정했던 선수를 삭제한 라인업', () => {
+  // 선수를 삭제하면 서버의 배치에서도 빠집니다.
+  const openWithout = async (page, ...playerIds) => {
+    const placements = SAVED_FORMATION.placements.filter(({ playerId }) => !playerIds.includes(playerId));
+    await mockApi(page, { formations: [{ ...SAVED_FORMATION, placements }] });
+    await page.goto('/#/teams/1/formation/7');
+    await expect(page.getByText('저장된 전술')).toBeVisible();
+    await expect(icons(page)).toHaveCount(11);
+  };
+
+  test('빠진 자리를 빈 자리로 보여주고, 다른 선수를 넣어 저장할 수 있다', async ({ page }) => {
+    await openWithout(page, 7);
+    await expect(quarterTab(page, 1)).toContainText('10명');
+    const slots = await getSlots(page);
+    expect(slots.at(-1)).toMatchObject({ position: 'CDM', left: '50%' });
+
+    await icons(page).last().click();
+    await player(page, '선수7').click();
+    await expect(quarterTab(page, 1)).toContainText('11명');
+    await button(page, '포메이션 저장하기').click();
+    await button(page, '저장').click();
+    await expect(page.getByText(/성공적으로 수정되었습니다/)).toBeVisible();
+  });
+
+  test('열기만 하면 나갈 때 경고하지 않는다', async ({ page }) => {
+    await openWithout(page, 7);
+    await page.evaluate(() => (window.location.hash = '#/teams/1'));
+    await expect(page.getByRole('heading', { name: 'FC테스트' })).toBeVisible();
+  });
+
+  test('골키퍼가 빠지면 골키퍼 자리를, 모두 빠지면 기본 배치를 보여준다', async ({ page }) => {
+    await openWithout(page, 1, 9);
+    expect((await getSlots(page)).slice(-2).map(({ position }) => position).sort()).toEqual(['GK', 'RW']);
+
+    await page.goto('/#/teams/1');
+    await openWithout(page, ...PLAYERS.map(({ playerId }) => playerId));
+    await expect(quarterTab(page, 1)).toContainText('0명');
+  });
+});
+
+test.describe('선수 목록을 불러오지 못하면', () => {
+  const failPlayers = async (page) => {
+    const state = { isDown: true };
+    await page.route(
+      (url) => url.pathname.endsWith('/players'),
+      (route) => (state.isDown ? route.fulfill({ status: 500, json: {} }) : route.fallback())
+    );
+    await page.reload();
+    return state;
+  };
+
+  test('모두 배정된 것처럼 보이지 않고, 다시 시도할 수 있다', async ({ page }) => {
+    const state = await failPlayers(page);
+    await expect(list(page).getByRole('alert')).toContainText('선수 목록을 불러오지 못했어요');
+    await expect(page.getByText('모든 선수가 이 쿼터에 배정됐어요.')).toBeHidden();
+
+    await button(page, '출전 현황').click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText('선수 목록을 불러오지 못했어요');
+
+    state.isDown = false;
+    await page.getByRole('dialog').getByRole('button', { name: '다시 시도' }).click();
+    await expect(page.getByRole('dialog')).toContainText('선수11');
+    await expect(list(page).getByText('11명')).toBeVisible();
+  });
+
+  test('낮은 화면의 선수 배정 시트에서도 다시 시도할 수 있다', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 553 });
+    const state = await failPlayers(page);
+    await icons(page).nth(CDM).click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+
+    state.isDown = false;
+    await page.getByRole('dialog').getByRole('button', { name: '다시 시도' }).click();
+    await expect(page.getByRole('dialog').getByRole('button', { name: /선수7/ })).toBeVisible();
+  });
+});

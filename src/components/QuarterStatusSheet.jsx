@@ -1,5 +1,6 @@
 import React from 'react';
 import BottomSheet from './common/BottomSheet';
+import LoadError from './common/LoadError';
 import PositionTag from './common/PositionTag';
 import Shirt from './Shirt';
 import { compareNumbers, getPositionGroup } from '../utils/positions';
@@ -15,7 +16,8 @@ const Stat = ({ label, value, unit = '' }) => (
 );
 
 // 선수별 출전 쿼터를 아래에서 올라오는 시트로 보여줍니다. 적게 뛴 선수가 위에 옵니다.
-const QuarterStatusSheet = ({ players, quartersByPlayer, onClose }) => {
+// onRetry: 선수 목록을 불러오지 못했을 때만 있습니다.
+const QuarterStatusSheet = ({ players, onRetry, quartersByPlayer, onClose }) => {
   const rows = players
     .map((player) => ({ ...player, quarters: quartersByPlayer[player.id] ?? [] }))
     .sort((a, b) => a.quarters.length - b.quarters.length || compareNumbers(a.backNumber, b.backNumber));
@@ -27,7 +29,9 @@ const QuarterStatusSheet = ({ players, quartersByPlayer, onClose }) => {
 
   return (
     <BottomSheet title="출전 현황" onClose={onClose} backdropLabel="출전 현황 닫기" className="max-h-[82%]">
-      {rows.length === 0 ? (
+      {onRetry ? (
+        <LoadError message="선수 목록을 불러오지 못했어요" onRetry={onRetry} />
+      ) : rows.length === 0 ? (
         <p className="py-10 text-center text-sm text-ink-2">등록된 선수가 없습니다.</p>
       ) : (
         <>

@@ -70,3 +70,19 @@ export const calculateInitialFormation = () =>
     x: SLOT_ZONES_BOUNDS[posKey].centerX, // 경기장 안의 위치(%)
     y: SLOT_ZONES_BOUNDS[posKey].centerY,
   }));
+
+// 선수가 삭제되어 11자리보다 적게 저장된 배치에 빈 자리를 채웁니다.
+// 기본 배치에서 비어 있는 구역 가운데, 이미 있는 선수들과 가장 멀리 떨어진 자리부터 고릅니다. (골키퍼 자리는 항상 먼저)
+export const fillMissingSlots = (formation) => {
+  const slots = [...formation];
+  const distanceToNearest = ({ x, y }) => Math.min(...slots.map((slot) => Math.hypot(slot.x - x, slot.y - y)));
+
+  while (slots.length < DEFAULT_SLOTS.length) {
+    const candidates = calculateInitialFormation().filter(({ posKey }) => slots.every((slot) => slot.posKey !== posKey));
+    const next =
+      candidates.find(({ posKey }) => posKey === 'GK') ??
+      candidates.reduce((best, slot) => (distanceToNearest(slot) > distanceToNearest(best) ? slot : best));
+    slots.push({ ...next, id: slots.length + 1 });
+  }
+  return slots;
+};

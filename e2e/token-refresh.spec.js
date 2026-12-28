@@ -62,3 +62,41 @@ for (const { name, refreshReply } of [
     await expect(page.getByRole('link', { name: /FC테스트/ })).toBeVisible();
   });
 }
+
+test('두 탭의 토큰이 동시에 만료돼도 한 번만 재발급하고 모두 로그인을 유지한다', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL,
+    serviceWorkers: 'block',
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: baseURL,
+          localStorage: Object.entries({ accessToken: 'test', refreshToken: 'test', userName: '테스터' }).map(
+            ([name, value]) => ({ name, value })
+          ),
+        },
+      ],
+    },
+  });
+  const tabs = [await context.newPage(), await context.newPage()];
+
+  // 서버처럼 이미 쓴 재발급 토큰은 거부합니다. 두 탭의 요청이 겹치도록 잠시 기다렸다가 응답합니다.
+  let validToken = 'test';
+  const refreshReply = async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    if (route.request().postDataJSON().refreshToken !== validToken) return route.fulfill({ status: 401, json: {} });
+    validToken = 'new-refresh';
+    return route.fulfill({ json: { accessToken: 'new', refreshToken: validToken } });
+  };
+  const refreshes = [];
+  for (const tab of tabs) {
+    await mockApi(tab);
+    refreshes.push(await expireToken(tab, { refreshReply }));
+  }
+
+  await Promise.all(tabs.map((tab) => tab.goto('/#/teams')));
+  for (const tab of tabs) await expect(tab.getByRole('link', { name: /FC테스트/ })).toBeVisible();
+  expect(refreshes.flat()).toEqual(['test']);
+  await context.close();
+});
