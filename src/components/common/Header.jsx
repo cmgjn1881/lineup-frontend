@@ -21,8 +21,8 @@ const Header = () => {
       navigate(-1);
       return;
     }
-    const teamPath = pathname.match(/^(\/teams\/[^/]+)\//)?.[1];
-    navigate(teamPath || '/teams');
+    const parentPath = pathname.match(/^(\/teams\/[^/]+|\/profile)\//)?.[1];
+    navigate(parentPath || '/teams');
   };
 
   return (

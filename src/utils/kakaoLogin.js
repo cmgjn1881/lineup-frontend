@@ -7,14 +7,17 @@ const PROVIDER = 'kakao';
 const LABEL = '카카오';
 const CLIENT_ID = import.meta.env.VITE_KAKAO_CLIENT_ID;
 
-const start = () => {
+// purpose: 'login' | 'link'
+const start = (purpose = 'login') => {
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: CLIENT_ID,
     redirect_uri: getRedirectUri(PROVIDER),
     scope: 'profile_nickname,account_email',
-    state: createLoginRequest(PROVIDER).state,
+    state: createLoginRequest(PROVIDER, purpose).state,
   });
+  // 연결은 되돌릴 수 없으므로, 브라우저에 로그인된 계정으로 바로 넘어가지 않고 계정을 확인하게 합니다.
+  if (purpose === 'link') params.set('prompt', 'select_account');
   window.location.href = `https://kauth.kakao.com/oauth/authorize?${params}`;
 };
 
@@ -37,4 +40,4 @@ const getToken = async () => {
   return data.access_token;
 };
 
-export const kakaoLogin = { label: LABEL, start, getToken };
+export const kakaoLogin = { label: LABEL, isAvailable: true, start, getToken };

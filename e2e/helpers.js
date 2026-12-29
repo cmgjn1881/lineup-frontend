@@ -5,6 +5,9 @@ export const TEAMS = [
   { teamId: 2, name: '다른팀', createdAt: '2026-01-01T00:00:00' },
 ];
 
+// 로그인한 계정에 연결된 로그인 수단
+export const IDENTITIES = [{ provider: 'kakao', email: 'tester@example.com', linkedAt: '2026-01-01T00:00:00Z' }];
+
 // 기본 4-3-3 배치의 [x, y] 좌표(%)
 const POSITIONS = [
   [50, 92], [84, 79], [64, 78], [36, 78], [16, 79], [68, 50], [50, 64], [32, 50], [84, 15], [50, 9], [16, 15],
@@ -100,7 +103,7 @@ const deleteByIds = (query, existingIds, label, remove) => {
 
 // 모든 API 요청을 가짜 응답으로 대체하고, 요청 기록('GET /api/teams' 형태)을 반환합니다.
 // 응답 형식은 백엔드(lineup-maker-api)의 Controller와 Response DTO에 맞춥니다. 백엔드가 바뀌면 함께 수정하세요.
-export const mockApi = async (page, { teamsFail = false, teams: initialTeams = TEAMS, formations: initialFormations = [SAVED_FORMATION], players: initialPlayers = PLAYERS } = {}) => {
+export const mockApi = async (page, { identities = IDENTITIES, teamsFail = false, teams: initialTeams = TEAMS, formations: initialFormations = [SAVED_FORMATION], players: initialPlayers = PLAYERS } = {}) => {
   const calls = [];
   let nextId = 100;
   let teams = [...initialTeams];
@@ -108,6 +111,7 @@ export const mockApi = async (page, { teamsFail = false, teams: initialTeams = T
   let formations = [...initialFormations];
 
   const handlers = [
+    ['GET', /^\/api\/auth\/info$/, () => ({ json: { username: '테스터', email: identities[0].email, identities } })],
     ['GET', /^\/api\/teams$/, () => (teamsFail ? { status: 500, json: {} } : { json: teams })],
     ['POST', /^\/api\/teams$/, (_, body) => {
       const team = { teamId: nextId++, name: body.name, createdAt: '2026-02-01T00:00:00Z' };

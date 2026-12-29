@@ -16,9 +16,6 @@ let requests;
 
 test.beforeEach(async ({ page }) => {
   await login(page);
-  await page.addInitScript(() => {
-    localStorage.setItem('userEmail', 'tester@example.com');
-  });
   await mockApi(page);
   requests = await mockAuth(page);
   await page.goto('/#/profile');

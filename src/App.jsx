@@ -17,6 +17,7 @@ import PlayerListSkeleton from './components/PlayerListSkeleton';
 import TeamDetailSkeleton from './components/TeamDetailSkeleton';
 import TeamRoute from './components/TeamRoute';
 import ScrollToTop from './components/ScrollToTop';
+import AccountMergePage from './pages/AccountMergePage';
 import SocialCallback from './pages/SocialCallback';
 import Header from './components/common/Header';
 import HeaderActionsProvider from './context/HeaderActionsContext.jsx';
@@ -169,6 +170,14 @@ const router = createHashRouter([
           <GuestRoute guest={<ProfilePage />}>
             <ProfilePage />
           </GuestRoute>
+        ),
+      },
+      {
+        path: 'profile/merge',
+        element: (
+          <ProtectedRoute>
+            <AccountMergePage />
+          </ProtectedRoute>
         ),
       },
       {
