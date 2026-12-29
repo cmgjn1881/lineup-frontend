@@ -1,7 +1,7 @@
-# 🏆 LineUp Maker: iOS 사용자에게 최적화된 PWA 포메이션 설계 및 공유 서비스!
+# 🏆 Squad Builder: iOS 사용자에게 최적화된 PWA 포메이션 설계 및 공유 서비스!
 
 <p align="center">
-  <img src="public/android-icon-512x512.v2.png" alt="LineUp Maker 로고" width="160"/>
+  <img src="public/android-icon-512x512.v2.png" alt="Squad Builder 로고" width="160"/>
 </p>
 
 🚀 **서비스 바로가기 (Access Links)**
@@ -20,11 +20,13 @@
 사용자는 직관적인 드래그 앤 드롭 인터페이스를 통해 축구 전술을 구상하고, 팀 정보와 포메이션을 저장 및 공유할 수 있습니다.
 
 ### 주요 기능
-1.  **간편한 시작:** 로그인 없이 둘러보고, 카카오 로그인으로 바로 시작
-2.  **팀·선수 관리:** 팀과 선수를 등록하고, 이름·등번호 검색과 포지션 필터로 선수 찾기
-3.  **쿼터별 라인업:** 선수를 드래그해 위치를 옮기고, 1~4쿼터 라인업과 선수별 출전 쿼터를 한눈에 확인
-4.  **경기 정보:** 상대 팀, 경기 일시, 장소를 저장하고 홈 화면에서 다가오는 경기 확인
-5.  **라인업 공유:** 쿼터별 카드나 4쿼터 모아보기를 이미지로 저장하거나 공유
+1.  **간편한 시작:** 로그인 없이 둘러보고, 카카오나 구글 계정으로 바로 시작
+2.  **계정 연결:** 카카오와 구글을 한 계정에 연결하고, 따로 쓰던 두 계정은 남길 팀을 골라 하나로 합치기
+3.  **팀·선수 관리:** 팀과 선수를 등록하고, 이름·등번호 검색과 포지션 필터로 선수 찾기. 등번호 없는 용병도 추가 가능
+4.  **쿼터별 라인업:** 선수를 드래그해 위치를 옮기고, 1~4쿼터 라인업과 선수별 출전 쿼터를 한눈에 확인
+5.  **경기 정보:** 상대 팀, 경기 일시, 장소를 저장하고 홈 화면에서 다가오는 경기 확인
+6.  **라인업 공유:** 쿼터별 카드나 4쿼터 모아보기를 이미지로 저장하거나 공유
+7.  **새 소식 알림:** 업데이트 소식과 공지를 홈 화면의 알림에서 확인
 
 ---
 
@@ -32,7 +34,7 @@
 
 | 시작하기 | 홈 | 팀 |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/start.png" alt="카카오 로그인과 둘러보기 버튼이 있는 시작하기 화면" width="240"> | <img src="docs/screenshots/home.png" alt="다가오는 경기와 팀 목록이 있는 홈 화면" width="240"> | <img src="docs/screenshots/team.png" alt="저장한 라인업 목록이 있는 팀 화면" width="240"> |
+| <img src="docs/screenshots/start.png" alt="카카오·구글 로그인과 둘러보기 버튼이 있는 시작하기 화면" width="240"> | <img src="docs/screenshots/home.png" alt="다가오는 경기와 팀 목록이 있는 홈 화면" width="240"> | <img src="docs/screenshots/team.png" alt="저장한 라인업 목록이 있는 팀 화면" width="240"> |
 | **선수 관리** | **포메이션** | **라인업 공유** |
 | <img src="docs/screenshots/players.png" alt="포지션별 선수 목록 화면" width="240"> | <img src="docs/screenshots/formation.png" alt="경기장에 선수를 배치하는 포메이션 화면" width="240"> | <img src="docs/screenshots/share.png" alt="공유할 쿼터 카드를 고르는 화면" width="240"> |
 
