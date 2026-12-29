@@ -48,8 +48,6 @@ const LoginPage = () => (
         </Link>
         <a
           href={PRIVACY_POLICY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
           className="h-8 flex items-center justify-center text-label text-ink-2 underline underline-offset-2 hover:text-ink transition duration-150"
         >
           개인정보처리방침

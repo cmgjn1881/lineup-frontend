@@ -72,12 +72,12 @@ for (const height of [553, 667, 844]) {
   });
 }
 
-test('첫 화면에서 개인정보처리방침을 열 수 있다', async ({ page }) => {
+test('첫 화면에서 개인정보처리방침을 열고 뒤로가기로 돌아온다', async ({ page }) => {
   await page.goto('/');
-  const [policy] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.getByRole('link', { name: '개인정보처리방침' }).click(),
-  ]);
-  await expect(policy).toHaveURL(/\/privacy\.html$/);
-  await expect(policy.getByRole('heading', { name: '개인정보처리방침', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: '개인정보처리방침' }).click();
+  await expect(page).toHaveURL(/\/privacy\.html$/);
+  await expect(page.getByRole('heading', { name: '개인정보처리방침', exact: true })).toBeVisible();
+
+  await page.goBack();
+  await expect(button(page, '카카오로 시작하기')).toBeVisible();
 });

@@ -21,6 +21,15 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/#/profile');
 });
 
+test('개인정보처리방침을 열고 뒤로가기로 내 정보에 돌아온다', async ({ page }) => {
+  await page.getByRole('link', { name: '개인정보처리방침' }).click();
+  await expect(page).toHaveURL(/\/privacy\.html$/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/profile$/);
+  await expect(page.getByText('테스터', { exact: true })).toBeVisible();
+});
+
 test('계정 정보와 개인정보처리방침 링크를 보여준다', async ({ page }) => {
   await expect(page.getByText('테스터', { exact: true })).toBeVisible();
   await expect(page.getByText('카카오 계정으로 로그인')).toBeVisible();

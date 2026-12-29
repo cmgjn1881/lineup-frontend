@@ -89,7 +89,7 @@ const ProfilePage = () => {
       )}
 
       <Section title="정보">
-        <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" className={`${ROW} ${PRESSABLE} text-ink`}>
+        <a href={PRIVACY_POLICY_URL} className={`${ROW} ${PRESSABLE} text-ink`}>
           <span className="grow">개인정보처리방침</span>
           <ChevronRight className="w-4 h-4 text-ink-3" aria-hidden="true" />
         </a>
