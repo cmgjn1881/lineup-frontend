@@ -26,6 +26,7 @@ export default defineConfig({
       VITE_FIREBASE_API_KEY: 'test',
       VITE_FIREBASE_PROJECT_ID: 'test',
       VITE_FIREBASE_APP_ID: '1:1:web:1',
+      VITE_FIREBASE_MEASUREMENT_ID: 'G-TEST',
       VITE_GOOGLE_CLIENT_ID: 'test-google',
     },
   },
