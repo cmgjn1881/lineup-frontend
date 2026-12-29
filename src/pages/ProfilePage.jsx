@@ -1,29 +1,19 @@
 // src/pages/ProfilePage.jsx
 
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import GoogleIcon from '../components/GoogleIcon';
-import KakaoIcon from '../components/KakaoIcon';
+import LinkedAccounts from '../components/LinkedAccounts';
 import Mascot from '../components/Mascot';
+import MergeDialog from '../components/MergeDialog';
+import SocialBadge from '../components/SocialBadge';
 import { PRIVACY_POLICY_URL } from '../utils/links';
+import { SOCIAL_PROVIDERS } from '../utils/socialProviders';
 
 const ROW = 'flex items-center gap-3 w-full min-h-13 px-4 text-left text-body font-medium';
 const PRESSABLE = 'transition-colors duration-150 hover:bg-surface-2 active:bg-surface-2';
-
-const KakaoBadge = () => (
-  <span className="w-4 h-4 grid place-items-center rounded-full bg-kakao text-[#191600] shrink-0">
-    <KakaoIcon size={10} />
-  </span>
-);
-
-const GoogleBadge = () => (
-  <span className="w-4 h-4 grid place-items-center rounded-full bg-white shrink-0">
-    <GoogleIcon size={10} />
-  </span>
-);
 
 const Section = ({ title, children }) => (
   <section>
@@ -53,7 +43,8 @@ const GuestInfo = () => (
 );
 
 const ProfilePage = () => {
-  const { isAuthenticated, userName, userEmail, socialProvider, logout, executeWithdraw } = useAuth();
+  const { isAuthenticated, userName, socialProvider, logout, executeWithdraw } = useAuth();
+  const { state } = useLocation(); // 계정을 합칠지 물어봐야 하면 SocialCallback이 merge를 넘겨줍니다.
   const [openDialog, setOpenDialog] = useState(null); // 'logout' | 'withdraw' | null
 
   const closeDialog = () => setOpenDialog(null);
@@ -81,8 +72,8 @@ const ProfilePage = () => {
           <div className="min-w-0">
             <p className="text-[17px] leading-snug font-bold tracking-tight text-ink truncate">{userName}</p>
             <p className="mt-0.5 flex items-center gap-1.25 text-[13px] text-ink-3">
-              {socialProvider === 'google' ? <GoogleBadge /> : <KakaoBadge />}
-              {socialProvider === 'google' ? '구글' : '카카오'} 계정으로 로그인
+              <SocialBadge provider={socialProvider} size={16} />
+              {SOCIAL_PROVIDERS[socialProvider].label} 계정으로 로그인
             </p>
           </div>
         </div>
@@ -90,20 +81,18 @@ const ProfilePage = () => {
         <GuestInfo />
       )}
 
+      {isAuthenticated && (
+        <Section title="로그인 계정">
+          {/* 확인 창에서 합치고 나면 새로 만들어 연결 상태를 다시 불러옵니다. */}
+          <LinkedAccounts key={state?.merge?.mergeToken} />
+        </Section>
+      )}
+
       <Section title="정보">
-        <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" className={`${ROW} ${PRESSABLE} text-ink`}>
+        <a href={PRIVACY_POLICY_URL} className={`${ROW} ${PRESSABLE} text-ink`}>
           <span className="grow">개인정보처리방침</span>
           <ChevronRight className="w-4 h-4 text-ink-3" aria-hidden="true" />
         </a>
-        {userEmail && (
-          <>
-            <Divider />
-            <div className={`${ROW} text-ink`}>
-              <span className="grow shrink-0">이메일</span>
-              <span className="min-w-0 truncate text-sm text-ink-3">{userEmail}</span>
-            </div>
-          </>
-        )}
       </Section>
 
       {isAuthenticated && (
@@ -117,6 +106,8 @@ const ProfilePage = () => {
           </button>
         </Section>
       )}
+
+      {isAuthenticated && state?.merge && <MergeDialog merge={state.merge} />}
 
       <ConfirmDialog
         isOpen={openDialog === 'logout'}

@@ -60,7 +60,6 @@ test('구글로 로그인하면 홈으로 가고, 내 정보에 구글 계정으
   await page.goto('/#/profile');
   await page.reload();
   await expect(page.getByText('구글 계정으로 로그인')).toBeVisible();
-  await expect(page.getByText('google@example.com')).toBeVisible();
 });
 
 test('탈퇴 후 다시 로그인할 때만 구글 동의 화면을 요청한다', async ({ page }) => {

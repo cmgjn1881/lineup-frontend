@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { button, mockApi } from './helpers';
+import { button, login, mockApi } from './helpers';
 
 // 카카오 로그인 화면을 대신해, 요청을 기록하고 바로 앱으로 돌려보냅니다.
 const mockKakao = async (page, result) => {
@@ -58,3 +58,23 @@ for (const [name, result, message] of [
     expect([...requests.token, ...requests.server]).toEqual([]);
   });
 }
+
+test('구글로 로그인한 계정에 카카오를 연결할 때는 카카오 계정을 확인하게 한다', async ({ page }) => {
+  await login(page);
+  await page.addInitScript(() => localStorage.setItem('socialProvider', 'google'));
+  await mockApi(page, { identities: [{ provider: 'google', email: 'google@example.com' }] });
+  const requests = await mockKakao(page);
+  const links = [];
+  await page.route('**/api/auth/link', (route) => {
+    links.push(route.request().postDataJSON());
+    return route.fulfill({ json: { status: 'LINKED', identities: [] } });
+  });
+
+  await page.goto('/#/profile');
+  await button(page, '카카오 계정 연결하기').click();
+  await expect(page.getByText('카카오 계정을 연결했어요.')).toBeVisible();
+  await expect(page.getByText('구글 계정으로 로그인')).toBeVisible();
+  expect(requests.authorize[0].prompt).toBe('select_account');
+  expect(links).toEqual([{ provider: 'kakao', accessToken: 'kakao' }]);
+  expect(requests.server).toEqual([]);
+});

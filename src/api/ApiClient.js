@@ -8,6 +8,10 @@ import { addTokenRefresh } from './tokenRefresh';
 export const API_BASE_URL = `${import.meta.env.VITE_API_BASE_URL}/api`;
 export const FORMATION_PAGE_SIZE = 20; // 팀당 라인업이 최대 100개라 요청은 5번 이내입니다. (서버 허용: 1~50)
 
+// 카카오는 액세스 토큰, 구글은 ID 토큰을 보냅니다.
+const toSocialLogin = (provider, token) =>
+  provider === 'google' ? { provider, idToken: token } : { provider, accessToken: token };
+
 export class ApiClient {
   // saveTokens: 새로 받은 토큰을 저장하는 함수, logout: 세션이 만료되면 부르는 함수
   constructor(saveTokens, logout) {
@@ -59,17 +63,23 @@ export class ApiClient {
   getFormationDetail = (formationId) => this.client.get(`/formation/${formationId}`);
 
   // 계정 API
+  // 응답: { username, email, identities: [{ provider, email, linkedAt }] }
+  getMyInfo = () => this.client.get('/auth/info');
   withdraw = () => this.client.delete('/auth/withdraw', { data: {} });
-  // 로그인 수단에서 받은 토큰을 보내 서비스 토큰을 받습니다. 카카오는 액세스 토큰, 구글은 ID 토큰입니다.
+  // 로그인 수단에서 받은 토큰을 보내 서비스 토큰을 받습니다.
   socialLogin = (provider, token) =>
     this.client.post(
       `/auth/social-login`,
-      provider === 'google' ? { provider, idToken: token } : { provider, accessToken: token },
+      toSocialLogin(provider, token),
       {
         // 남아 있던 만료된 토큰 때문에 401이 되지 않도록 비웁니다.
         headers: { Authorization: null },
       }
     );
+  // 지금 계정에 다른 로그인 수단을 연결합니다. 그 수단으로 만든 계정에 팀이 있으면 409로 응답하고, 합치기로 이어갑니다.
+  linkAccount = (provider, token) => this.client.post('/auth/link', toSocialLogin(provider, token));
+  // 고르지 않은 팀은 선수, 라인업과 함께 삭제됩니다.
+  mergeAccounts = (mergeToken, keepTeamIds) => this.client.post('/auth/link/merge', { mergeToken, keepTeamIds });
 }
 
 // AuthProvider가 만든 하나의 ApiClient를 모든 화면이 함께 사용합니다.
