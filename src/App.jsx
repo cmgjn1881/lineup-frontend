@@ -24,6 +24,7 @@ import HeaderActionsProvider from './context/HeaderActionsContext.jsx';
 import FooterNav from './components/common/FooterNav';
 import { loadFormationPage, preloadFormationPage } from './utils/loadFormationPage';
 import { loadFonts } from './utils/loadFonts';
+import { usePageTracking } from './hooks/usePageTracking';
 
 // 로그인 화면에서는 필요 없으므로 별도 파일로 분리합니다.
 const FormationPage = lazy(loadFormationPage);
@@ -83,6 +84,7 @@ const AppContent = () => {
   const mainRef = useRef(null);
 
   useEffect(loadFonts, []);
+  usePageTracking();
 
   return (
     // 첫 화면의 설치 안내는 이전 디자인을 유지하므로, 새 글꼴은 LoginPage 안에서 따로 적용합니다.
