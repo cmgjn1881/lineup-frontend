@@ -1,13 +1,13 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import Button from './common/Button';
-import { AllQuartersCard, CARD_HEIGHT, CARD_WIDTH, QuarterCard } from './ShareCard';
+import { CARD_HEIGHT, CARD_WIDTH, PlayingTableCard, QuarterCard } from './ShareCard';
 import { useImageShare } from '../hooks/useImageShare';
 import { formatCardDate } from '../utils/matchInfo';
 import { QUARTERS } from '../utils/quarters';
 
-const ALL = 'all'; // 4쿼터 모아보기
-const CARDS = [...QUARTERS, ALL]; // 카드를 보여주고 공유하는 순서
+const TABLE = 'table'; // 출전표
+const CARDS = [...QUARTERS, TABLE]; // 카드를 보여주고 공유하는 순서
 const GAP = 10;
 const SIDE = 18; // 한 장일 때 카드 양옆의 여백
 const PEEK_SIDE = 34; // 여러 장일 때의 여백. 옆 카드가 살짝 보입니다.
@@ -87,7 +87,7 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
       opponent: match.opponent,
       place: match.matchPlace,
     };
-    if (card === ALL) return <AllQuartersCard {...props} playersByQuarter={playersByQuarter} />;
+    if (card === TABLE) return <PlayingTableCard {...props} playersByQuarter={playersByQuarter} />;
     return (
       <QuarterCard
         {...props}
@@ -101,7 +101,7 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
   const getImages = () =>
     cards.map((card) => ({
       element: cardElements.current.get(card),
-      fileName: card === ALL ? 'formation_all.png' : `formation_Q${card}.png`,
+      fileName: card === TABLE ? 'formation_table.png' : `formation_Q${card}.png`,
     }));
 
   const isDisabled = cards.length === 0 || isWorking;
@@ -145,7 +145,7 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
                 <div
                   key={card}
                   role="group"
-                  aria-label={card === ALL ? '4쿼터 모아보기 카드' : `${card}쿼터 카드`}
+                  aria-label={card === TABLE ? '출전표 카드' : `${card}쿼터 카드`}
                   onClick={() => index !== currentPage && goTo(index)}
                   className={`shrink-0 snap-center overflow-hidden rounded-card transition duration-200 motion-reduce:transition-none ${
                     index === currentPage ? '' : 'scale-90 opacity-50 cursor-pointer'
@@ -189,11 +189,11 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
             </Pill>
           ))}
           <Pill
-            isOn={cards.includes(ALL)}
+            isOn={cards.includes(TABLE)}
             disabled={isWorking || filledQuarters.length === 0}
-            onClick={() => toggleCard(ALL)}
+            onClick={() => toggleCard(TABLE)}
           >
-            4쿼터 모아보기
+            출전표
           </Pill>
         </div>
       </div>
