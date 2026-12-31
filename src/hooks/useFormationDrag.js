@@ -36,7 +36,7 @@ const toPitchPosition = ({ clientX, clientY }, pitchElement) => {
 };
 
 // 끌던 선수를 drop에 놓으면 어떻게 되는지 정합니다. 끄는 동안의 표시와 놓았을 때의 결과가 같도록 함께 씁니다.
-// targetPosKey가 없으면 제자리로 돌아가고, swapWith가 있으면 그 선수와 자리를 바꿉니다.
+// targetPosKey(놓으면 서게 될 구역)가 없으면 제자리로 돌아가고, swapWith가 있으면 그 선수와 자리를 바꿉니다.
 const resolveDrop = (formation, draggedId, start, drop) => {
   const targetPosKey = findZoneKeyByCoordinates(drop.x, drop.y);
   const originalPosKey = findZoneKeyByCoordinates(start.x, start.y);
@@ -51,7 +51,10 @@ const resolveDrop = (formation, draggedId, start, drop) => {
       Math.abs(player.x - drop.x) < SWAP_THRESHOLD &&
       Math.abs(player.y - drop.y) < SWAP_THRESHOLD
   );
-  if (overlappingPlayer && originalPosKey) return { targetPosKey, originalPosKey, swapWith: overlappingPlayer };
+  if (overlappingPlayer && originalPosKey) {
+    // 구역의 경계에서는 놓은 곳과 그 선수가 서 있는 구역이 다를 수 있습니다. 그 선수의 위치로 가므로 그 구역을 씁니다.
+    return { targetPosKey: overlappingPlayer.posKey ?? targetPosKey, originalPosKey, swapWith: overlappingPlayer };
+  }
 
   // 구역에 이미 선수가 있으면 자리를 바꾸고, 비어 있으면 그 위치로 옮깁니다.
   const occupyingPlayer = otherPlayers.find((player) => player.posKey === targetPosKey);
@@ -82,6 +85,7 @@ export const useFormationDrag = (referees) => {
   const [activeQuarter, setActiveQuarter] = useState(1);
   const [draggingId, setDraggingId] = useState(null);
   const [swapTargetId, setSwapTargetId] = useState(null); // 지금 놓으면 끌던 선수와 자리가 바뀔 선수
+  const [dropPosKey, setDropPosKey] = useState(null); // 지금 놓으면 끌던 선수가 서게 될 구역
   const [pitchRef, setPitchRef] = useState(null);
   // 마지막으로 저장하거나 불러온 상태
   const [savedSnapshot, setSavedSnapshot] = useState(EMPTY_SNAPSHOT);
@@ -271,7 +275,13 @@ export const useFormationDrag = (referees) => {
       }
 
       const position = toPitchPosition(point, pitchRef);
-      const { swapWith } = resolveDrop(formationRef.current, currentDraggingId, startPositionRef.current, position);
+      const { targetPosKey, swapWith } = resolveDrop(
+        formationRef.current,
+        currentDraggingId,
+        startPositionRef.current,
+        position
+      );
+      setDropPosKey(targetPosKey ?? null);
       setSwapTargetId(swapWith?.id ?? null);
       updatePlayer(currentDraggingId, position);
     },
@@ -287,6 +297,7 @@ export const useFormationDrag = (referees) => {
 
       setDraggingId(null);
       setSwapTargetId(null);
+      setDropPosKey(null);
       draggingIdRef.current = null;
       startPositionRef.current = null;
 
@@ -376,6 +387,7 @@ export const useFormationDrag = (referees) => {
     setActiveQuarter: handleQuarterChange,
     draggingId,
     swapTargetId,
+    dropPosKey,
     setPitchRef,
     handleMouseDown,
     resetFormation,

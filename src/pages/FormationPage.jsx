@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import DropZone from '../components/DropZone';
 import FootballPitch from '../components/FootballPitch';
 import PitchSlot from '../components/PitchSlot';
 import { ShimmerLine } from '../components/common/Shimmer';
@@ -43,6 +44,7 @@ const FormationPage = ({ team, teamId }) => {
     loadFormation,
     draggingId,
     swapTargetId,
+    dropPosKey,
     setPitchRef,
     handleMouseDown,
     isDragClick,
@@ -324,10 +326,12 @@ const FormationPage = ({ team, teamId }) => {
         />
 
         <FootballPitch ref={setPitchRef} className={`${PITCH_SIZE} ${PITCH_INSET}`} onClick={handlePitchClick}>
+          {dropPosKey && <DropZone posKey={dropPosKey} />}
           {formationsByQuarter[activeQuarter]?.map((player) => (
             <PitchSlot
               key={player.id}
-              player={player}
+              // 끄는 동안에는 놓으면 바뀔 포지션을 보여줍니다.
+              player={player.id === draggingId && dropPosKey ? { ...player, posKey: dropPosKey } : player}
               isDimmed={selectedSlot && !isLowScreen && player.id !== selectedSlotId}
               isDragging={player.id === draggingId}
               isSwapping={swapTargetId !== null && (player.id === draggingId || player.id === swapTargetId)}
