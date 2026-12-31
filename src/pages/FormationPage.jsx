@@ -42,6 +42,7 @@ const FormationPage = ({ team, teamId }) => {
     setActiveQuarter,
     loadFormation,
     draggingId,
+    swapTargetId,
     setPitchRef,
     handleMouseDown,
     isDragClick,
@@ -329,6 +330,7 @@ const FormationPage = ({ team, teamId }) => {
               player={player}
               isDimmed={selectedSlot && !isLowScreen && player.id !== selectedSlotId}
               isDragging={player.id === draggingId}
+              isSwapping={swapTargetId !== null && (player.id === draggingId || player.id === swapTargetId)}
               isTarget={!!pickedPlayer}
               isSelected={player.id === selectedSlotId}
               quarters={quartersByPlayer[player.dbPlayerId]}

@@ -26,7 +26,7 @@ const Header = () => {
   };
 
   return (
-    <header className="bg-canvas fixed top-0 left-0 w-full md:max-w-md md:left-1/2 md:-translate-x-1/2 z-10 h-14">
+    <header className="bg-canvas fixed top-0 inset-x-0 md:max-w-md md:mx-auto z-20 h-14">
       {/* 양옆 칸의 너비를 같게 두어 가운데 제목이 밀리지 않게 합니다. */}
       <div className="h-full px-1.5 grid grid-cols-[1fr_auto_1fr] items-center">
         <div>

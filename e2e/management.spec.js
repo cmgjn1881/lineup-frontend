@@ -26,19 +26,28 @@ test.describe('팀 관리', () => {
     await expect(button(page, '팀 추가하기')).toBeHidden();
   });
 
-  test('팀을 삭제하면 확인을 거쳐 그 팀만 사라지고, 다시 추가할 수 있다', async ({ page }) => {
-    await expect(team(page, '다른팀')).toBeVisible();
+  const openDelete = async (page) => {
+    await team(page, '다른팀').click();
+    await button(page, '다른팀 더보기').click();
+    await button(page, '팀 삭제').click();
+  };
+
+  test('팀 화면에서 삭제하면 확인을 거쳐 홈으로 가고, 그 팀만 사라져 다시 추가할 수 있다', async ({ page }) => {
     await expect(button(page, '팀 추가하기')).toBeHidden();
-    await button(page, '편집').click();
-    await button(page, '팀 다른팀 삭제').click();
+    await expect(button(page, '편집')).toBeHidden(); // 홈에서는 삭제하지 않습니다.
+    await openDelete(page);
     await expect(page.getByText("정말로 '다른팀' 팀을 삭제하시겠습니까?")).toBeVisible();
     expect(calls).not.toContain('DELETE /api/teams/2');
     await button(page, '삭제').click();
 
+    await expect(page).toHaveURL(/#\/teams$/);
+    await expect(team(page, 'FC테스트')).toBeVisible();
     await expect(team(page, '다른팀')).toBeHidden();
     await expect(team(page, 'FC테스트')).toBeVisible();
     expect(calls).toContain('DELETE /api/teams/2');
     await expect(button(page, '팀 추가하기')).toBeVisible();
+    await page.goBack(); // 지운 팀의 화면은 방문 기록에 남지 않습니다.
+    await expect(page).toHaveURL(/#\/teams$/);
   });
 
   test('팀이 없으면 안내만 보여주고, 첫 팀을 만들면 목록이 나온다', async ({ page }) => {
@@ -57,13 +66,85 @@ test.describe('팀 관리', () => {
     await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
   });
 
-  test('삭제를 취소하면 팀이 남는다', async ({ page }) => {
-    await button(page, '편집').click();
-    await button(page, '팀 다른팀 삭제').click();
+  test('삭제를 취소하거나 실패하면 팀 화면에 그대로 남는다', async ({ page }) => {
+    const title = page.getByRole('heading', { name: '다른팀' });
+    await openDelete(page);
     await button(page, '취소').click();
-
-    await expect(team(page, '다른팀')).toBeVisible();
+    await expect(title).toBeVisible();
     expect(calls.filter((call) => call.startsWith('DELETE'))).toEqual([]);
+
+    await page.route('**/api/teams/2', (route) => route.fulfill({ status: 500, json: { message: '서버 오류입니다.' } }));
+    await button(page, '다른팀 더보기').click();
+    await button(page, '팀 삭제').click();
+    await button(page, '삭제').click();
+    await expect(page.getByText('서버 오류입니다.')).toBeVisible();
+    await expect(page.getByText('팀 삭제 중...')).toBeHidden();
+    await expect(title).toBeVisible();
+  });
+});
+
+test.describe('팀 이름 수정', () => {
+  const nameInput = (page) => page.getByRole('dialog', { name: '팀 이름 수정' }).getByRole('textbox', { name: '팀 이름' });
+  const openRename = async (page) => {
+    await button(page, 'FC테스트 더보기').click();
+    await button(page, '팀 이름 수정').click();
+    await expect(nameInput(page)).toHaveValue('FC테스트');
+  };
+
+  test('바꾼 이름이 팀 화면과 다른 화면에 나오고, 새로고침해도 유지된다', async ({ page }) => {
+    await page.goto('/#/teams');
+    await page.locator('a[href="#/teams/1"]').click();
+    await openRename(page);
+    await expect(button(page, '저장')).toBeDisabled(); // 그대로이거나 비어 있으면 저장할 수 없습니다.
+    await nameInput(page).fill('  ');
+    await expect(button(page, '저장')).toBeDisabled();
+    await nameInput(page).fill(' FC새이름 ');
+    await button(page, '저장').click();
+
+    const title = page.getByRole('heading', { name: 'FC새이름' });
+    await expect(title).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    expect(calls).toContain('PUT /api/teams/1');
+    await page.reload();
+    await expect(title).toBeVisible();
+
+    await page.getByRole('link', { name: '새 라인업' }).click();
+    await expect(page.getByRole('banner')).toContainText('FC새이름');
+    await button(page, '뒤로 가기').click();
+    await expect(title).toBeVisible();
+    await button(page, '뒤로 가기').click(); // 이름을 바꿔도 방문 기록이 늘지 않아 바로 홈으로 갑니다.
+    await expect(page.getByRole('link').filter({ hasText: 'FC새이름' })).toBeVisible();
+  });
+
+  test('주소로 바로 연 화면에서도 수정할 수 있고, 메뉴 바깥을 누르면 메뉴만 닫힌다', async ({ page }) => {
+    await page.goto('/#/teams/1');
+    await button(page, 'FC테스트 더보기').click();
+    await expect(button(page, '팀 이름 수정')).toBeInViewport({ ratio: 1 });
+    const box = await page.getByRole('link', { name: '새 라인업' }).boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(button(page, '팀 이름 수정')).toBeHidden();
+    await expect(page).toHaveURL(/#\/teams\/1$/);
+
+    await openRename(page);
+    await nameInput(page).fill('FC새이름');
+    await nameInput(page).press('Enter');
+    await expect(page.getByRole('heading', { name: 'FC새이름' })).toBeVisible();
+  });
+
+  test('취소하면 그대로이고, 실패하면 서버가 알려준 이유를 창에 보여준다', async ({ page }) => {
+    const message = '팀 이름은 100자 이하여야 합니다.';
+    await page.route('**/api/teams/1', (route) =>
+      route.request().method() === 'PUT' ? route.fulfill({ status: 400, json: { status: 400, message } }) : route.fallback()
+    );
+    await page.goto('/#/teams/1');
+    await openRename(page);
+    await nameInput(page).fill('FC새이름');
+    await button(page, '저장').click();
+    await expect(page.getByRole('dialog').getByText(message)).toBeVisible();
+
+    await button(page, '취소').click();
+    await expect(page.getByRole('heading', { name: 'FC테스트' })).toBeVisible();
+    await openRename(page);
   });
 });
 
@@ -141,10 +222,77 @@ test.describe('선수 관리', () => {
     const message = '이미 사용중인 등번호입니다.';
     await page.route('**/api/teams/1/players/3', (route) => route.fulfill({ status: 400, json: { status: 400, message } }));
     await button(page, '선수3 수정').click();
-    await numberInput(page).fill('7');
+    await numberInput(page).fill('77'); // 다른 기기에서 방금 77번을 추가한 경우입니다.
     await submit(page, '저장').click();
     await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(message);
-    await expect(numberInput(page)).toHaveValue('7');
+    await expect(numberInput(page)).toHaveValue('77');
+  });
+
+  const cell = (page, name) => page.getByRole('dialog', { name: '등번호 선택' }).getByRole('button', { name, exact: true });
+
+  test('다른 선수가 쓰는 등번호를 입력하면 바로 알려주고 저장을 막는다', async ({ page }) => {
+    const message = page.getByText('선수7 선수가 쓰는 번호예요');
+    await button(page, '선수3 수정').click();
+    await expect(submit(page, '저장')).toBeEnabled(); // 자기 번호는 겹치지 않습니다.
+    const getHeight = () => page.getByRole('dialog').evaluate((sheet) => sheet.offsetHeight);
+    const before = await getHeight();
+    await numberInput(page).fill('7');
+    await expect(message).toBeVisible();
+    await expect(submit(page, '저장')).toBeDisabled();
+    expect(await getHeight()).toBe(before); // 안내가 나와도 시트는 움직이지 않습니다.
+    await numberInput(page).fill('77');
+    await expect(message).toBeHidden();
+    await expect(submit(page, '저장')).toBeEnabled();
+  });
+
+  test('번호판에서 빈 번호를 골라 추가한다', async ({ page }) => {
+    await button(page, '추가').click();
+    await submit(page, 'FW').click();
+    await submit(page, '번호판').click();
+    await expect(cell(page, '7번, 선수7 선수')).toBeDisabled();
+    await expect(cell(page, '7번, 선수7 선수')).toContainText('선수7');
+    await cell(page, '99번').scrollIntoViewIfNeeded();
+    await cell(page, '12번').click();
+
+    await expect(numberInput(page)).toHaveValue('12');
+    await expect(nameInput(page)).toBeFocused();
+    await page.keyboard.type('손흥민');
+    await submit(page, '추가').click(); // 먼저 고른 포지션도 남아 있습니다.
+    await expect(button(page, '손흥민 수정')).toContainText('12');
+  });
+
+  test('수정할 때 번호판은 지금 번호를 고른 상태로 열리고, 뒤로 가면 그대로다', async ({ page }) => {
+    await mockApi(page, {
+      players: [
+        { playerId: 1, name: '김오십', number: 50, position: 'MF' },
+        { playerId: 2, name: '용병', position: 'MF', guest: true },
+      ],
+    });
+    await page.reload();
+    await button(page, '김오십 수정').click();
+    await submit(page, '번호판').click();
+    await expect(cell(page, '50번')).toBeInViewport({ ratio: 1 });
+    await expect(cell(page, '50번')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('dialog').getByRole('button', { name: /선수$/ })).toHaveCount(0); // 용병은 번호가 없습니다.
+    await button(page, '이전 화면으로 돌아가기').click();
+    await expect(numberInput(page)).toHaveValue('50');
+
+    await submit(page, '번호판').click();
+    await cell(page, '51번').click();
+    await expect(numberInput(page)).toHaveValue('51');
+    await expect(nameInput(page)).not.toBeFocused(); // 이름이 있으면 키보드를 올리지 않습니다.
+    await submit(page, '저장').click();
+    await expect(button(page, '김오십 수정')).toContainText('51');
+  });
+
+  test('선수 목록을 불러오지 못했으면 번호판 없이 직접 입력한다', async ({ page }) => {
+    await page.route('**/api/teams/1/players', (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ status: 500, json: {} }) : route.fallback()
+    );
+    await page.reload();
+    await button(page, '추가').click();
+    await expect(numberInput(page)).toBeVisible();
+    await expect(submit(page, '번호판')).toHaveCount(0);
   });
 
   test('등번호가 없는 용병은 이름과 포지션만 수정한다', async ({ page }) => {

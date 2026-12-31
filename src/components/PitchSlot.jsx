@@ -2,10 +2,11 @@ import React from 'react';
 import PlayerIcon from './PlayerIcon';
 
 // 경기장 위의 한 자리. 위치가 바뀌면(불러오기, 자리 교체 등) 새 자리로 미끄러지듯 움직이고, 끄는 동안에는 손을 바로 따라갑니다.
-const PitchSlot = ({ player, isDimmed = false, isDragging = false, isTarget, isSelected, quarters, ...props }) => (
+// isSwapping: 지금 놓으면 서로 자리가 바뀌는 두 선수
+const PitchSlot = ({ player, isDimmed = false, isDragging = false, isSwapping = false, isTarget, isSelected, quarters, ...props }) => (
   <div
     {...props}
-    className={`absolute ${isDimmed ? 'opacity-45' : ''} ${
+    className={`absolute ${isDimmed && !isSwapping ? 'opacity-45' : ''} ${
       isDragging ? '' : 'transition-[left,top] duration-500 ease-spring motion-reduce:transition-none'
     }`}
     style={{
@@ -16,7 +17,14 @@ const PitchSlot = ({ player, isDimmed = false, isDragging = false, isTarget, isS
       touchAction: 'none', // 끄는 동안 화면이 스크롤되거나 새로고침되지 않게 합니다.
     }}
   >
-    <PlayerIcon player={player} isDragging={isDragging} isTarget={isTarget} isSelected={isSelected} quarters={quarters} />
+    <PlayerIcon
+      player={player}
+      isLifted={isDragging || isSwapping}
+      isGlowing={isSwapping}
+      isTarget={isTarget}
+      isSelected={isSelected}
+      quarters={quarters}
+    />
   </div>
 );
 

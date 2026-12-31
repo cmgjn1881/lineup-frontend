@@ -2,10 +2,9 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleX, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
-import ConfirmDialog from '../components/common/ConfirmDialog';
 import { ShimmerBox, ShimmerLine } from '../components/common/Shimmer';
 import Button from '../components/common/Button';
 import EmptyState from '../components/EmptyState';
@@ -18,16 +17,23 @@ import { findLatestFormation } from '../utils/matchInfo';
 
 const MAX_TEAMS = 2; // 서버의 사용자당 팀 개수 제한과 같아야 합니다.
 
+// 팀 이름 아래의 줄. 불러오는 동안에는 자리만 보여주고, 불러오지 못한 개수는 뺍니다.
+const TeamSummary = ({ summary }) => {
+  if (!summary) return <ShimmerLine className="mt-0.5 h-4.25" barClassName="w-[30%] h-2.5" />;
+
+  const { playerCount, count } = summary;
+  const parts = [playerCount !== undefined && `선수 ${playerCount}명`, count !== undefined && `라인업 ${count}개`];
+  return <p className="mt-0.5 min-h-4.25 text-label text-ink-3">{parts.filter(Boolean).join(' · ')}</p>;
+};
+
 const HomePage = () => {
   const api = useApiClient();
   const [teams, setTeams] = useState(null); // 불러오기 전에는 null
   const [upcoming, setUpcoming] = useState(); // 다가오는 경기. 불러오기 전에는 undefined, 없으면 null
   const [isUpcomingFailed, setIsUpcomingFailed] = useState(false);
-  const [summaries, setSummaries] = useState({}); // { [teamId]: { count, latest } }
+  const [summaries, setSummaries] = useState({}); // { [teamId]: { playerCount, count, latest } }
   const [error, setError] = useState('');
-  const [isEditing, setIsEditing] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [teamToDelete, setTeamToDelete] = useState(null);
 
   const fetchTeams = useCallback(async () => {
     try {
@@ -46,27 +52,37 @@ const HomePage = () => {
     fetchTeams();
   }, [fetchTeams]);
 
-  // 다가오는 경기와, 팀별 라인업 개수·가장 최근 라인업을 불러옵니다.
+  // 다가오는 경기와, 팀별 선수 수·라인업 개수·가장 최근 라인업을 불러옵니다.
   // 카드가 중간에 바뀌지 않도록 모든 응답을 받은 뒤 한 번에 반영합니다.
   useEffect(() => {
     if (!teams?.length) return;
 
     let ignore = false;
     const fetchMatches = async () => {
-      const [match, ...pages] = await Promise.allSettled([
-        api.getUpcomingFormation(),
-        ...teams.map(({ teamId }) => api.getFormationPage(teamId, { size: 1 })),
+      const [[match], pages, players] = await Promise.all([
+        Promise.allSettled([api.getUpcomingFormation()]),
+        Promise.allSettled(teams.map(({ teamId }) => api.getFormationPage(teamId, { size: 1 }))),
+        Promise.allSettled(teams.map(({ teamId }) => api.getTeamPlayers(teamId))),
       ]);
       if (ignore) return;
 
-      [match, ...pages].forEach(({ reason }) => reason && console.error('경기 정보 조회 실패:', reason));
+      [match, ...pages, ...players].forEach(({ reason }) => reason && console.error('홈 정보 조회 실패:', reason));
       if (match.value) setUpcoming(match.value.data || null);
       setIsUpcomingFailed(!match.value);
       setSummaries((prev) =>
         Object.fromEntries(
           teams.map(({ teamId }, index) => {
-            const data = pages[index].value?.data;
-            return [teamId, data ? { count: data.totalCount, latest: data.content[0] } : prev?.[teamId]];
+            const page = pages[index].value?.data;
+            const playerCount = players[index].value?.data.length;
+            // 불러오지 못한 값은 이전 값을 그대로 씁니다.
+            return [
+              teamId,
+              {
+                ...prev[teamId],
+                ...(page && { count: page.totalCount, latest: page.content[0] }),
+                ...(playerCount !== undefined && { playerCount }),
+              },
+            ];
           })
         )
       );
@@ -83,25 +99,10 @@ const HomePage = () => {
       await api.createTeam(name);
       toast.success(`'${name}' 팀이 생성되었습니다.`);
       setIsAddOpen(false);
-      setIsEditing(false);
       fetchTeams();
       return '';
     } catch (err) {
       return err.response?.data?.message || '팀 생성에 실패했습니다.';
-    }
-  };
-
-  const handleConfirmDelete = async () => {
-    const { teamId, name } = teamToDelete;
-    setTeamToDelete(null);
-
-    try {
-      await api.deleteTeam(teamId);
-      setUpcoming((prev) => (prev?.teamId === teamId ? undefined : prev)); // 지운 팀의 경기는 다시 불러옵니다.
-      toast.success(`팀 '${name}'이(가) 성공적으로 삭제되었습니다.`);
-      fetchTeams();
-    } catch (err) {
-      toast.error(err.response?.data?.message || '팀 삭제에 실패했습니다. (권한 없음 확인)');
     }
   };
 
@@ -138,18 +139,7 @@ const HomePage = () => {
         </div>
       ) : (
         <section>
-          <div className="mt-5 mb-1 min-h-9 flex items-center gap-1">
-            <h2 className="grow text-title font-bold text-ink">내 팀</h2>
-            {teams?.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setIsEditing((prev) => !prev)}
-                className="h-9 pl-2 text-[13px] font-medium text-ink-3 hover:text-ink"
-              >
-                {isEditing ? '완료' : '편집'}
-              </button>
-            )}
-          </div>
+          <h2 className="mt-5 mb-1 min-h-9 flex items-center text-title font-bold text-ink">내 팀</h2>
 
           {error && <p className="py-2 text-sm text-danger">{error}</p>}
 
@@ -165,32 +155,18 @@ const HomePage = () => {
             ))
           ) : (
             teams.map((team) => (
-              <div key={team.teamId} className="flex items-center">
-                <Link
-                  to={`/teams/${team.teamId}`}
-                  state={{ team }}
-                  className="grow min-w-0 py-3 flex items-center gap-3 transition duration-150 active:opacity-70"
-                >
-                  <TeamBadge />
-                  <div className="min-w-0">
-                    <p className="text-body font-semibold text-ink truncate">{team.name}</p>
-                    <p className="mt-0.5 text-label text-ink-3">
-                      {summaries[team.teamId] && `라인업 ${summaries[team.teamId].count} · `}
-                      {team.createdAt.substring(0, 10).replaceAll('-', '.')} 생성
-                    </p>
-                  </div>
-                </Link>
-                {isEditing && (
-                  <button
-                    type="button"
-                    onClick={() => setTeamToDelete(team)}
-                    className="w-11 h-11 -mr-3 grid place-items-center text-danger shrink-0"
-                    aria-label={`팀 ${team.name} 삭제`}
-                  >
-                    <CircleX className="w-5 h-5" />
-                  </button>
-                )}
-              </div>
+              <Link
+                key={team.teamId}
+                to={`/teams/${team.teamId}`}
+                state={{ team }}
+                className="py-3 flex items-center gap-3 transition duration-150 active:opacity-70"
+              >
+                <TeamBadge />
+                <div className="grow min-w-0">
+                  <p className="text-body font-semibold text-ink truncate">{team.name}</p>
+                  <TeamSummary summary={summaries[team.teamId]} />
+                </div>
+              </Link>
             ))
           )}
 
@@ -213,14 +189,6 @@ const HomePage = () => {
       )}
 
       {isAddOpen && <TeamNameModal onClose={() => setIsAddOpen(false)} onSubmit={handleCreateTeam} />}
-      <ConfirmDialog
-        isOpen={!!teamToDelete}
-        onClose={() => setTeamToDelete(null)}
-        onConfirm={handleConfirmDelete}
-        title="팀 삭제"
-        message={`정말로 '${teamToDelete?.name}' 팀을 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`}
-        confirmText="삭제"
-      />
     </div>
   );
 };

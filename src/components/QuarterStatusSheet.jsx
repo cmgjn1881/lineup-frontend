@@ -15,17 +15,16 @@ const Stat = ({ label, value, unit = '' }) => (
   </span>
 );
 
-// 선수별 출전 쿼터를 아래에서 올라오는 시트로 보여줍니다. 적게 뛴 선수가 위에 옵니다.
+// 선수별 출전 쿼터를 아래에서 올라오는 시트로 보여줍니다. 많이 뛴 선수가 위에 옵니다.
 // onRetry: 선수 목록을 불러오지 못했을 때만 있습니다.
 const QuarterStatusSheet = ({ players, onRetry, quartersByPlayer, onClose }) => {
   const rows = players
     .map((player) => ({ ...player, quarters: quartersByPlayer[player.id] ?? [] }))
-    .sort((a, b) => a.quarters.length - b.quarters.length || compareNumbers(a.backNumber, b.backNumber));
+    .sort((a, b) => b.quarters.length - a.quarters.length || compareNumbers(a.backNumber, b.backNumber));
 
-  const fieldCounts = rows
-    .filter((player) => getPositionGroup(player.position) !== 'GK')
-    .map((player) => player.quarters.length);
-  const average = fieldCounts.reduce((sum, count) => sum + count, 0) / fieldCounts.length;
+  // 평균, 최소, 최대는 한 쿼터라도 뛰는 선수로만 계산합니다. 아무도 없으면 0입니다.
+  const playingCounts = rows.map((player) => player.quarters.length).filter((count) => count > 0);
+  const average = playingCounts.reduce((sum, count) => sum + count, 0) / (playingCounts.length || 1);
 
   return (
     <BottomSheet title="출전 현황" onClose={onClose} backdropLabel="출전 현황 닫기" className="max-h-[82%]">
@@ -35,14 +34,11 @@ const QuarterStatusSheet = ({ players, onRetry, quartersByPlayer, onClose }) => 
         <p className="py-10 text-center text-sm text-ink-2">등록된 선수가 없습니다.</p>
       ) : (
         <>
-          {fieldCounts.length > 0 && (
-            <div className="px-4.5 pt-1 pb-4 flex gap-4.5 text-[13px] text-ink-3">
-              <Stat label="평균" value={average.toFixed(1)} unit="쿼터" />
-              <Stat label="최소" value={Math.min(...fieldCounts)} />
-              <Stat label="최대" value={Math.max(...fieldCounts)} />
-              <span className="ml-auto">필드 선수 기준</span>
-            </div>
-          )}
+          <div className="px-4.5 pt-1 pb-4 flex gap-4.5 text-[13px] text-ink-3">
+            <Stat label="평균" value={average.toFixed(1)} unit="쿼터" />
+            <Stat label="최소" value={playingCounts.length > 0 ? Math.min(...playingCounts) : 0} />
+            <Stat label="최대" value={Math.max(0, ...playingCounts)} />
+          </div>
           <div className={`${ROW} pb-1.5 border-b border-line text-caption font-semibold text-ink-3`}>
             <span className="text-center">No</span>
             <span>이름</span>

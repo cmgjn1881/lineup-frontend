@@ -47,6 +47,9 @@
   --color-share-text: #b7b0c8;
   --color-share-muted: #7e7893;
 
+  /* 끌어서 자리를 바꿀 두 선수의 빛나는 테두리 */
+  --filter-swap-glow: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 7px var(--color-accent-text));
+
   --radius-tag: 5px;
   --radius-small: 8px;
   --radius-control: 12px;
