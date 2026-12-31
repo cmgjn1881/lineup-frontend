@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
 import DropZone from '../components/DropZone';
 import FootballPitch from '../components/FootballPitch';
 import PitchSlot from '../components/PitchSlot';
@@ -15,6 +16,7 @@ import { useFormationDrag } from '../hooks/useFormationDrag';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
 import SaveFormationSheet from '../components/SaveFormationSheet';
 import ShareScreen from '../components/ShareScreen';
+import ShapeSheet from '../components/ShapeSheet';
 import QuarterStatusSheet from '../components/QuarterStatusSheet';
 import SlotSheet from '../components/SlotSheet';
 import UnassignedPlayers from '../components/UnassignedPlayers';
@@ -23,6 +25,7 @@ import { formatMatch } from '../utils/matchInfo';
 import { toPlayer } from '../utils/players';
 import { compareByPosition, putMatchingFirst } from '../utils/positions';
 import { EMPTY_REFEREES, QUARTERS } from '../utils/quarters';
+import { findShape } from '../utils/shapes';
 import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import { usePageNavigation } from '../hooks/usePageNavigation.js';
 import { useFormationManager } from '../hooks/useFormationManager.js';
@@ -47,6 +50,9 @@ const FormationPage = ({ team, teamId }) => {
     dropPosKey,
     setPitchRef,
     handleMouseDown,
+    changeShape,
+    changedShapeName,
+    undoShapeChange,
     isDragClick,
     handleAssignPlayer,
     resetFormation,
@@ -61,6 +67,7 @@ const FormationPage = ({ team, teamId }) => {
   const [pickedPlayer, setPickedPlayer] = useState(null); // 목록에서 골라 배정할 자리를 기다리는 선수
   const isLowScreen = useMediaQuery(LOW_SCREEN);
   const [selectedSlotId, setSelectedSlotId] = useState(null); // 넣거나 바꿀 선수를 고르는 중인 자리
+  const [isShapeOpen, setIsShapeOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
 
   // 저장된 포메이션을 열었는지. 그전에는 누를 수 없고, 빈 자리만 보여줍니다. (FormationSkeleton과 같은 모양)
@@ -246,6 +253,19 @@ const FormationPage = ({ team, teamId }) => {
     setActiveQuarter(quarter);
   };
 
+  const currentShape = findShape(formationsByQuarter[activeQuarter]);
+
+  const handleOpenShape = () => {
+    setPickedPlayer(null);
+    setSelectedSlotId(null);
+    setIsShapeOpen(true);
+  };
+
+  const handleSelectShape = (shape) => {
+    changeShape(shape);
+    setIsShapeOpen(false);
+  };
+
   // 빈 자리를 채웠으면 다음 빈 자리로 넘어가고, 더 채울 것이 없거나 교체였으면 선택을 풉니다.
   const handleSelectForSlot = (player) => {
     handleAssignPlayer(selectedSlot.id, player);
@@ -277,6 +297,7 @@ const FormationPage = ({ team, teamId }) => {
       if (unassignedPlayers.length === 0) return dbPlayerId ? `${name} 선수를 선택했어요` : `${posKey} 자리를 선택했어요`;
       return dbPlayerId ? `${name} 선수와 바꿀 선수를 아래에서 눌러주세요` : `${posKey} 자리에 넣을 선수를 아래에서 눌러주세요`;
     }
+    if (changedShapeName) return `${changedShapeName} 대형으로 바꿨어요`;
     return `드래그로 위치 이동 · ${isLowScreen ? '자리를 탭하면 선수 배정' : '자리와 아래 선수를 차례로 탭하면 배정'}`;
   };
   const isHintActive = pickedPlayer || (selectedSlot && !isLowScreen);
@@ -349,12 +370,32 @@ const FormationPage = ({ team, teamId }) => {
 
       {/* 2. 배정되지 않은 선수(낮은 화면에서는 시트로 표시)와 버튼: 항상 화면 아래에 있습니다. */}
       <div className="shrink-0 bg-canvas pb-3">
-        <p
-          role="status"
-          className={`px-4.5 pt-1.5 text-xs truncate ${isHintActive ? 'font-semibold text-accent-text' : 'text-ink-3'}`}
-        >
-          {getHint()}
-        </p>
+        <div className="px-4.5 pt-1.5 flex items-center gap-2 text-xs">
+          <p
+            role="status"
+            className={`min-w-0 truncate ${isHintActive ? 'font-semibold text-accent-text' : 'text-ink-3'}`}
+          >
+            {getHint()}
+          </p>
+          {changedShapeName && !isHintActive && (
+            <button type="button" onClick={undoShapeChange} className="shrink-0 -my-3 h-10 px-1 font-semibold text-accent-text">
+              되돌리기
+            </button>
+          )}
+          {!isOpening && (
+            <button
+              type="button"
+              onClick={handleOpenShape}
+              aria-label={`대형 바꾸기${currentShape ? `, 현재 ${currentShape.name}` : ''}`}
+              className="shrink-0 ml-auto -my-3 h-10 flex items-center"
+            >
+              <span className="h-6 pl-2.5 pr-1.5 rounded-full bg-surface-2 font-semibold text-ink flex items-center gap-0.5">
+                {currentShape?.name ?? '대형 선택'}
+                <ChevronDown size={14} />
+              </span>
+            </button>
+          )}
+        </div>
         <div inert={isOpening}>
           {!isLowScreen && (
             <UnassignedPlayers
@@ -390,6 +431,15 @@ const FormationPage = ({ team, teamId }) => {
           onSelect={handleSelectForSlot}
           onRemove={handleRemoveFromSlot}
           onClose={() => setSelectedSlotId(null)}
+        />
+      )}
+
+      {isShapeOpen && (
+        <ShapeSheet
+          quarter={activeQuarter}
+          currentShape={currentShape}
+          onSelect={handleSelectShape}
+          onClose={() => setIsShapeOpen(false)}
         />
       )}
 
