@@ -407,11 +407,9 @@ const FormationPage = ({ team, teamId }) => {
               selectedSlot={selectedSlot}
               onRemove={handleRemoveFromSlot}
               quartersByPlayer={quartersByPlayer}
-              onOpenStatus={() => setIsStatusOpen(true)}
             />
           )}
           <FormationActions
-            isLowScreen={isLowScreen}
             onReset={handleReset}
             onOpenStatus={() => setIsStatusOpen(true)}
             onShare={() => setIsShareOpen(true)}

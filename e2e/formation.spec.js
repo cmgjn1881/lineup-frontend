@@ -149,8 +149,9 @@ test.describe('놓을 구역 표시', () => {
     await loadSavedFormation(page);
     const pitchHeight = await icons(page).first().evaluate((el) => el.parentElement.offsetParent.clientHeight);
     const lcm = await iconCenter(page, LCM);
-    await dragIcon(page, LCM, { x: lcm.x, y: lcm.y + pitchHeight * 0.05 }); // LCM 구역의 아래쪽 끝
-    await expect.poll(async () => (await iconCenter(page, LCM)).y).toBeCloseTo(lcm.y + pitchHeight * 0.05, 0);
+    const zoneEnd = Math.floor(lcm.y + pitchHeight * 0.05); // LCM 구역의 아래쪽 끝. 마우스 좌표는 정수로 전달됩니다.
+    await dragIcon(page, LCM, { x: lcm.x, y: zoneEnd });
+    await expect.poll(async () => (await iconCenter(page, LCM)).y).toBeCloseTo(zoneEnd, 0);
 
     const from = await iconCenter(page, CDM);
     await page.mouse.move(from.x, from.y);

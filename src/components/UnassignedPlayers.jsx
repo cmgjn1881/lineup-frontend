@@ -16,17 +16,11 @@ const UnassignedPlayers = ({
   selectedSlot,
   onRemove,
   quartersByPlayer,
-  onOpenStatus,
 }) => (
   <section aria-label="배정되지 않은 선수">
-    <div className="px-4.5 h-11 flex items-center justify-between text-[13px] font-bold text-ink">
-      <span>
-        배정되지 않은 선수 {!loading && !onRetry && <span className="font-medium text-ink-3">{players.length}명</span>}
-      </span>
-      <button type="button" onClick={onOpenStatus} className="h-11 flex items-center">
-        <span className="h-7 px-3 rounded-full bg-surface-2 font-semibold flex items-center">출전 현황</span>
-      </button>
-    </div>
+    <p className="px-4.5 h-8 leading-8 text-[13px] font-bold text-ink">
+      배정되지 않은 선수 {!loading && !onRetry && <span className="font-medium text-ink-3">{players.length}명</span>}
+    </p>
 
     {/* 자리를 고를 때마다 새로 그려 목록의 맨 앞부터 보여줍니다. */}
     <div key={selectedSlot?.id} className="h-12.5 px-4.5 flex gap-2 overflow-x-auto [scrollbar-width:none]">
