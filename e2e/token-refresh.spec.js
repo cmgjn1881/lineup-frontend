@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { icons, login, mockApi } from './helpers';
+import { button, icons, login, mockApi } from './helpers';
 
 // 'test' 토큰은 만료된 것으로 처리하고, 재발급된 토큰만 통과시킵니다.
 const expireToken = async (page, { refreshReply } = {}) => {
@@ -40,6 +40,7 @@ test('재발급에 실패하면 로그인 화면으로 보낸다', async ({ page
   await page.goto('/#/teams');
   await expect(page.getByRole('link', { name: '로그인 없이 둘러보기' })).toBeVisible();
   await expect(page.getByText('세션이 만료되어 자동으로 로그아웃되었습니다.')).toBeVisible();
+  await expect(page.getByText('팀 목록을 불러오지 못했')).toBeHidden(); // 안내는 하나만 보여줍니다.
 });
 
 for (const { name, refreshReply } of [
@@ -53,12 +54,12 @@ for (const { name, refreshReply } of [
         isDown ? refreshReply(route) : route.fulfill({ json: { accessToken: 'new', refreshToken: 'new-refresh' } }),
     });
     await page.goto('/#/teams');
-    await expect(page.getByText('팀 목록을 불러오지 못했습니다.').first()).toBeVisible();
+    await expect(page.getByText('팀 목록을 불러오지 못했어요')).toBeVisible();
     await expect(page).toHaveURL(/#\/teams$/);
     expect(await page.evaluate(() => localStorage.getItem('refreshToken'))).toBe('test');
 
     isDown = false;
-    await page.reload();
+    await button(page, '다시 시도').click();
     await expect(page.getByRole('link', { name: /FC테스트/ })).toBeVisible();
   });
 }

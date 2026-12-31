@@ -105,6 +105,7 @@ export const useFormationManager = ({
       // 개수 제한을 넘으면 서버가 이유를 알려 줍니다.
       toast.error(error.response?.data?.message || '포메이션 처리(저장/수정)에 실패했습니다.');
       console.error(error);
+      setIsSaveModalOpen(true); // 입력한 내용 그대로 다시 저장할 수 있게 합니다.
       return false;
     } finally {
       setIsProcessing(false);

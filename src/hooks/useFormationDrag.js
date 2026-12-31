@@ -14,9 +14,11 @@ const DRAG_THRESHOLD_PX = 3; // 이 거리보다 많이 움직여야 드래그�
 const DRAG_BOTTOM_LIMIT = 87; // 필드 선수의 유니폼은 이 높이(%) 아래로 내려가지 않습니다. (골키퍼 자리)
 const SWAP_THRESHOLD = 5; // 이 거리(%) 안에 다른 선수가 있으면 자리를 바꿉니다.
 
-// 마우스와 터치 이벤트에서 화면 좌표를 꺼냅니다. (touchend에는 touches가 비어 있습니다.)
-const getClientPoint = (event) => {
-  const { clientX, clientY } = event.touches?.[0] ?? event.changedTouches?.[0] ?? event;
+const findTouch = (touches, id) => [...(touches ?? [])].find(({ identifier }) => identifier === id);
+
+// 마우스와 터치 이벤트에서 화면 좌표를 꺼냅니다. 터치는 선수를 끄는 손가락(touchId)의 좌표입니다. (손을 떼면 changedTouches에만 있습니다.)
+const getClientPoint = (event, touchId) => {
+  const { clientX, clientY } = findTouch(event.touches, touchId) ?? findTouch(event.changedTouches, touchId) ?? event;
   return { clientX, clientY };
 };
 
@@ -265,7 +267,7 @@ export const useFormationDrag = (referees) => {
         e.preventDefault();
       }
 
-      const point = getClientPoint(e);
+      const point = getClientPoint(e, startPositionRef.current?.touchId);
 
       // 일정 거리 이상 움직였을 때만 드래그로 봅니다.
       if (!isDraggingRef.current) {
@@ -302,6 +304,9 @@ export const useFormationDrag = (referees) => {
       const initialPosition = startPositionRef.current;
       const wasDragging = isDraggingRef.current;
 
+      // 다른 손가락을 뗀 것이면 계속 끕니다.
+      if (findTouch(event.touches, initialPosition?.touchId)) return;
+
       setDraggingId(null);
       setSwapTargetId(null);
       setDropPosKey(null);
@@ -332,7 +337,7 @@ export const useFormationDrag = (referees) => {
         return;
       }
 
-      const drop = toPitchPosition(getClientPoint(event), pitchRef);
+      const drop = toPitchPosition(getClientPoint(event, initialPosition.touchId), pitchRef);
       const { targetPosKey, originalPosKey, swapWith } = resolveDrop(
         formationRef.current,
         finalDraggingId,
@@ -349,14 +354,17 @@ export const useFormationDrag = (referees) => {
 
   const handleMouseDown = useCallback(
     (e, id) => {
+      if (draggingIdRef.current) return; // 한 번에 한 명만 끕니다.
       const playerToDrag = formationRef.current.find((p) => p.id === id);
       if (!playerToDrag || playerToDrag.posKey === 'GK') return;
 
       // 드래그 시작 시점의 화면 좌표(clientX, clientY)도 함께 저장합니다.
+      const touchId = e.changedTouches?.[0].identifier;
       startPositionRef.current = {
         x: playerToDrag.x,
         y: playerToDrag.y,
-        ...getClientPoint(e),
+        touchId,
+        ...getClientPoint(e, touchId),
       };
 
       setDraggingId(id);

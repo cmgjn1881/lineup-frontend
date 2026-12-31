@@ -204,6 +204,70 @@ test.describe('손가락으로 드래그', () => {
     await send('touchEnd', []);
     expect(await getSlots(page)).toEqual(before);
   });
+
+  test('끌던 중에 다른 손가락이 다른 선수에 닿았다 떨어져도 처음 선수만 끌린다', async ({ page }) => {
+    await loadSavedFormation(page);
+    const before = await getSlots(page);
+    const from = await iconCenter(page, CDM);
+    const other = await iconCenter(page, RCM);
+    const touch = await page.context().newCDPSession(page);
+    const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const first = (distance) => ({ x: from.x, y: from.y - distance, id: 1 });
+    const second = (distance) => ({ x: other.x + distance, y: other.y, id: 2 });
+
+    await send('touchStart', [first(0)]);
+    await send('touchMove', [first(20)]);
+    await send('touchStart', [first(20), second(0)]);
+    await send('touchMove', [first(40), second(30)]);
+    await send('touchMove', [first(40)]); // 빠진 손가락은 뗀 것으로 처리됩니다.
+    await send('touchMove', [first(90)]);
+    await send('touchEnd', []);
+
+    await expect.poll(async () => (await getSlots(page))[CDM].position).toBe('CM');
+    expect((await getSlots(page))[RCM]).toEqual(before[RCM]);
+  });
+});
+
+test.describe('저장하는 동안', () => {
+  const nameInput = (page) => page.getByPlaceholder('예: 공격형 4-3-3');
+  // PUT 요청에만 reply로 응답합니다.
+  const onUpdate = (page, reply) =>
+    page.route('**/api/formation/7', (route) => (route.request().method() === 'PUT' ? reply(route) : route.fallback()));
+
+  test('실패하면 입력한 내용이 남아 바로 다시 저장할 수 있다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await onUpdate(page, (route) => route.fulfill({ status: 500, json: {} }));
+    await button(page, '포메이션 저장하기').click();
+    await nameInput(page).fill('새 이름');
+    await page.getByPlaceholder('예: 강남 유나이티드').fill('새 상대');
+    await button(page, '저장').click();
+    await expect(page.getByText('포메이션 처리(저장/수정)에 실패했습니다.')).toBeVisible();
+    await expect(nameInput(page)).toHaveValue('새 이름');
+    await expect(page.getByPlaceholder('예: 강남 유나이티드')).toHaveValue('새 상대');
+
+    await page.unroute('**/api/formation/7');
+    await button(page, '저장').click();
+    await expect(page.locator('header')).toContainText('FC테스트 vs 새 상대새 이름');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+
+  test('뒤로 가려 했어도 저장이 끝나면 나갈지 묻는 창이 닫힌다', async ({ page }) => {
+    await loadSavedFormation(page);
+    let finish;
+    await onUpdate(page, async (route) => {
+      await new Promise((resolve) => (finish = resolve));
+      return route.fallback();
+    });
+    await page.getByPlaceholder('이름 입력').fill('새심판');
+    await button(page, '포메이션 저장하기').click();
+    await button(page, '저장').click();
+    await expectLeaveWarning(page);
+    await expect.poll(() => !!finish).toBe(true);
+    finish();
+    await expect(page.getByText(/성공적으로 수정되었습니다/)).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expectLeavesFreely(page);
+  });
 });
 
 test.describe('저장하지 않은 변경사항 경고', () => {

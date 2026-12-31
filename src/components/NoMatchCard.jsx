@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 
 // 다가오는 경기가 없을 때의 안내. 경기 일정은 라인업을 저장할 때 입력하므로 새 라인업으로 보냅니다.
-// latest: 가장 최근에 만든 라인업 { team, formation }. 라인업이 하나도 없으면 undefined입니다.
+// latest: 가장 최근에 만들거나 수정한 라인업 { team, formation }. 라인업이 하나도 없으면 undefined입니다.
 const NoMatchCard = ({ team, latest }) => (
   <div className="p-4 rounded-card bg-surface-1">
     <p className="text-lg leading-snug font-bold text-ink">다가오는 경기가 없어요</p>
@@ -24,7 +24,7 @@ const NoMatchCard = ({ team, latest }) => (
         state={{ team: latest.team }}
         className="mt-3.5 -mb-4 h-11.5 border-t border-line flex items-center gap-2 text-[13px]"
       >
-        <span className="shrink-0 text-ink-3">최근 만든 라인업</span>
+        <span className="shrink-0 text-ink-3">최근 라인업</span>
         <b className="grow min-w-0 truncate font-semibold text-ink">{latest.formation.name}</b>
         <b className="shrink-0 font-semibold text-accent-text">열기</b>
       </Link>

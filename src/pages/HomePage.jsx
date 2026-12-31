@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import { ShimmerBox, ShimmerLine } from '../components/common/Shimmer';
 import Button from '../components/common/Button';
+import LoadError from '../components/common/LoadError';
 import EmptyState from '../components/EmptyState';
 import NoMatchCard from '../components/NoMatchCard';
 import TeamBadge from '../components/TeamBadge';
@@ -32,21 +33,26 @@ const HomePage = () => {
   const [upcoming, setUpcoming] = useState(); // 다가오는 경기. 불러오기 전에는 undefined, 없으면 null
   const [isUpcomingFailed, setIsUpcomingFailed] = useState(false);
   const [summaries, setSummaries] = useState({}); // { [teamId]: { playerCount, count, latest } }
-  const [error, setError] = useState('');
+  const [isFailed, setIsFailed] = useState(false); // 팀 목록을 불러오지 못했는지
   const [isAddOpen, setIsAddOpen] = useState(false);
 
   const fetchTeams = useCallback(async () => {
     try {
       const res = await api.getTeams();
       setTeams(res.data);
-      setError('');
-    } catch {
-      const errorMessage = '팀 목록을 불러오지 못했습니다. (세션 만료 가능성)';
+      setIsFailed(false);
+    } catch (err) {
+      console.error('팀 목록 조회 실패:', err);
       setTeams((prev) => prev ?? []);
-      setError(errorMessage);
-      toast.error(errorMessage);
+      setIsFailed(true);
     }
   }, [api]);
+
+  const handleRetry = () => {
+    setIsFailed(false);
+    setTeams((prev) => (prev.length > 0 ? prev : null)); // 보던 목록이 없으면 로딩 화면을 보여줍니다.
+    fetchTeams();
+  };
 
   useEffect(() => {
     fetchTeams();
@@ -106,8 +112,8 @@ const HomePage = () => {
     }
   };
 
-  const canAddTeam = teams !== null && teams.length < MAX_TEAMS;
-  const hasNoTeam = teams?.length === 0 && !error;
+  const canAddTeam = teams !== null && !isFailed && teams.length < MAX_TEAMS;
+  const hasNoTeam = teams?.length === 0 && !isFailed;
   const latest = findLatestFormation(teams ?? [], summaries);
   const hasNoMatchInfo = teams === null || (teams.length > 0 && upcoming === undefined);
 
@@ -141,7 +147,7 @@ const HomePage = () => {
         <section>
           <h2 className="mt-5 mb-1 min-h-9 flex items-center text-title font-bold text-ink">내 팀</h2>
 
-          {error && <p className="py-2 text-sm text-danger">{error}</p>}
+          {isFailed && <LoadError message="팀 목록을 불러오지 못했어요" onRetry={handleRetry} className="py-2" />}
 
           {teams === null ? (
             [1, 2].map((key) => (

@@ -1,6 +1,6 @@
 // src/hooks/usePageNavigation.js
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 
 export const usePageNavigation = (isDirty, onResetConfirm) => {
@@ -12,6 +12,11 @@ export const usePageNavigation = (isDirty, onResetConfirm) => {
     ({ currentLocation, nextLocation, historyAction }) =>
       isDirty && historyAction !== 'REPLACE' && currentLocation.pathname !== nextLocation.pathname
   );
+
+  // 나갈지 묻는 동안 저장이 끝났으면 더 물을 필요가 없습니다.
+  useEffect(() => {
+    if (!isDirty && blocker.state === 'blocked') blocker.reset();
+  }, [isDirty, blocker]);
 
   // 포메이션 초기화 핸들러
   const handleReset = () => {

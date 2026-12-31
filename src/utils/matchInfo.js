@@ -83,9 +83,9 @@ export const getDDay = (matchAt) => {
   return days <= 0 ? 'D-DAY' : `D-${days}`;
 };
 
-// 팀별로 가장 최근에 만든 라인업 중 가장 최근 것을 찾습니다. summaries: { [teamId]: { latest } }
+// 팀별로 가장 최근에 만들거나 수정한 라인업 중 가장 최근 것을 찾습니다. summaries: { [teamId]: { latest } }
 export const findLatestFormation = (teams, summaries) =>
   teams
     .map((team) => ({ team, formation: summaries[team.teamId]?.latest }))
     .filter(({ formation }) => formation)
-    .sort((a, b) => new Date(b.formation.createdAt) - new Date(a.formation.createdAt))[0];
+    .sort((a, b) => new Date(b.formation.updatedAt) - new Date(a.formation.updatedAt))[0];
