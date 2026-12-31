@@ -8,6 +8,7 @@ import {
   findZoneKeyByCoordinates,
 } from '../utils/formationConstants';
 import { QUARTERS } from '../utils/quarters';
+import { applyShape } from '../utils/shapes';
 
 const DRAG_THRESHOLD_PX = 3; // 이 거리보다 많이 움직여야 드래그로 봅니다.
 const DRAG_BOTTOM_LIMIT = 87; // 필드 선수의 유니폼은 이 높이(%) 아래로 내려가지 않습니다. (골키퍼 자리)
@@ -63,6 +64,9 @@ const resolveDrop = (formation, draggedId, start, drop) => {
   return { targetPosKey, originalPosKey, swapWith: occupyingPlayer };
 };
 
+const hasSamePositions = (a, b) =>
+  a.length === b.length && a.every((slot, i) => slot.id === b[i].id && slot.x === b[i].x && slot.y === b[i].y);
+
 // 저장 여부 비교용 스냅샷을 만듭니다.
 // 쿼터 탭을 눌러 보기만 해도 기본 포메이션이 생성되므로, 기본 상태 그대로인 쿼터는 제외합니다.
 const serializeQuarter = (formation) => JSON.stringify(formation.map((p) => [p.dbPlayerId, p.x, p.y]));
@@ -89,6 +93,9 @@ export const useFormationDrag = (referees) => {
   const [pitchRef, setPitchRef] = useState(null);
   // 마지막으로 저장하거나 불러온 상태
   const [savedSnapshot, setSavedSnapshot] = useState(EMPTY_SNAPSHOT);
+
+  // 마지막으로 바꾼 대형 { quarter, name, before, after }. 그 뒤에 선수를 옮기지 않았을 때만 되돌릴 수 있습니다.
+  const [lastShapeChange, setLastShapeChange] = useState(null);
 
   const draggingIdRef = useRef(null);
   const isDraggingRef = useRef(false);
@@ -374,11 +381,37 @@ export const useFormationDrag = (referees) => {
     };
   }, [handleMouseMove]);
 
+  // 현재 쿼터의 선수들을 대형에 맞춰 옮깁니다.
+  const changeShape = (shape) => {
+    const before = formationsByQuarter[activeQuarter];
+    const after = applyShape(before, shape);
+    if (hasSamePositions(before, after)) return;
+    setFormationsByQuarter((prev) => ({ ...prev, [activeQuarter]: after }));
+    setLastShapeChange({ quarter: activeQuarter, name: shape.name, before, after });
+  };
+
+  const isShapeUndoable =
+    lastShapeChange?.quarter === activeQuarter &&
+    hasSamePositions(formationsByQuarter[activeQuarter], lastShapeChange.after);
+
+  // 위치만 되돌립니다. 대형을 바꾼 뒤에 배정한 선수는 그대로입니다.
+  const undoShapeChange = () => {
+    setFormationsByQuarter((prev) => ({
+      ...prev,
+      [activeQuarter]: prev[activeQuarter].map((slot, i) => {
+        const { x, y, posKey } = lastShapeChange.before[i];
+        return { ...slot, x, y, posKey };
+      }),
+    }));
+    setLastShapeChange(null);
+  };
+
   // 1쿼터의 기본 배치만 있는 처음 상태로 되돌립니다.
   const resetFormation = useCallback(() => {
     setFormationsByQuarter({ 1: calculateInitialFormation() });
     setActiveQuarter(1);
     setSavedSnapshot(EMPTY_SNAPSHOT);
+    setLastShapeChange(null);
   }, []);
 
   return {
@@ -390,6 +423,9 @@ export const useFormationDrag = (referees) => {
     dropPosKey,
     setPitchRef,
     handleMouseDown,
+    changeShape,
+    changedShapeName: isShapeUndoable ? lastShapeChange.name : null,
+    undoShapeChange,
     resetFormation,
     isDragClick,
     handleAssignPlayer,

@@ -149,8 +149,9 @@ test.describe('놓을 구역 표시', () => {
     await loadSavedFormation(page);
     const pitchHeight = await icons(page).first().evaluate((el) => el.parentElement.offsetParent.clientHeight);
     const lcm = await iconCenter(page, LCM);
-    await dragIcon(page, LCM, { x: lcm.x, y: lcm.y + pitchHeight * 0.05 }); // LCM 구역의 아래쪽 끝
-    await expect.poll(async () => (await iconCenter(page, LCM)).y).toBeCloseTo(lcm.y + pitchHeight * 0.05, 0);
+    const zoneEnd = Math.floor(lcm.y + pitchHeight * 0.05); // LCM 구역의 아래쪽 끝. 마우스 좌표는 정수로 전달됩니다.
+    await dragIcon(page, LCM, { x: lcm.x, y: zoneEnd });
+    await expect.poll(async () => (await iconCenter(page, LCM)).y).toBeCloseTo(zoneEnd, 0);
 
     const from = await iconCenter(page, CDM);
     await page.mouse.move(from.x, from.y);
@@ -422,6 +423,21 @@ test.describe('라인업 공유', () => {
     await expect(second).not.toContainText('심판');
   });
 
+  test('출전표에 선수마다 뛰는 쿼터와 자리가 담긴다', async ({ page }) => {
+    await loadSavedFormation(page);
+    await fillSecondQuarter(page);
+    await openShare(page);
+    await pill(page, '출전표').click();
+
+    const table = card(page, '출전표 카드');
+    await expect(table).toContainText('출전표 · vs 강남 유나이티드 · 탄천 풋살장');
+    await expect(table.getByRole('columnheader')).toHaveText(['1Q', '2Q']); // 선수가 있는 쿼터만
+    await expect(table.getByRole('rowheader')).toHaveText(Array.from({ length: 11 }, (_, i) => `선수${i + 1}`));
+    const secondQuarterPosition = await getSlots(page).then((slots) => slots[0].position);
+    await expect(table.getByRole('row').nth(1).getByRole('cell')).toHaveText(['1', 'GK', secondQuarterPosition]);
+    await expect(table.getByRole('row').nth(10).getByRole('cell')).toHaveText(['10', 'ST', '-']);
+  });
+
   test('선수가 있는 쿼터가 모두 선택되어 있고, 골라서 바꿀 수 있다', async ({ page }) => {
     await loadSavedFormation(page);
     await fillSecondQuarter(page);
@@ -435,23 +451,23 @@ test.describe('라인업 공유', () => {
     await card(page, '2쿼터 카드').click();
     await expect(share(page).getByRole('img', { name: '2장 중 2번째' })).toBeVisible();
 
-    // 모아보기는 쿼터 선택과 상관없이 켜고 끄며, 켜면 그 카드로 넘어갑니다.
+    // 출전표는 쿼터 선택과 상관없이 켜고 끄며, 켜면 그 카드로 넘어갑니다.
     await card(page, '1쿼터 카드').click();
     await expect(share(page).getByRole('img', { name: '2장 중 1번째' })).toBeVisible();
-    await pill(page, '4쿼터 모아보기').click();
+    await pill(page, '출전표').click();
     await expect(share(page).getByRole('img', { name: '3장 중 3번째' })).toBeVisible();
-    await expect(card(page, '4쿼터 모아보기 카드')).toBeInViewport({ ratio: 0.99 });
+    await expect(card(page, '출전표 카드')).toBeInViewport({ ratio: 0.99 });
     await expect(pill(page, '1Q')).toHaveAttribute('aria-pressed', 'true');
     await expect(pill(page, '2Q')).toHaveAttribute('aria-pressed', 'true');
 
     await pill(page, '1Q').click();
     await pill(page, '2Q').click();
     await expect(share(page).getByRole('group')).toHaveCount(1);
-    await expect(card(page, '4쿼터 모아보기 카드')).toBeInViewport({ ratio: 0.99 });
+    await expect(card(page, '출전표 카드')).toBeInViewport({ ratio: 0.99 });
     await pill(page, '1Q').click();
     await expect(share(page).getByRole('img', { name: '2장 중 1번째' })).toBeVisible();
     await pill(page, '1Q').click();
-    await pill(page, '4쿼터 모아보기').click();
+    await pill(page, '출전표').click();
     await expect(share(page).getByText('공유할 카드를 골라주세요')).toBeVisible();
     await expect(pill(page, '공유하기')).toBeDisabled();
     await expect(pill(page, '이미지 저장')).toBeDisabled();
@@ -489,7 +505,7 @@ test.describe('라인업 공유', () => {
     expect((await download).suggestedFilename()).toBe('formation_Q1.png');
   });
 
-  test('휴대폰에서는 고른 쿼터와 모아보기를 한 번에 공유한다', async ({ page }) => {
+  test('휴대폰에서는 고른 쿼터와 출전표를 한 번에 공유한다', async ({ page }) => {
     await loadSavedFormation(page);
     await fillSecondQuarter(page);
     await mockShare(page);
@@ -497,14 +513,14 @@ test.describe('라인업 공유', () => {
 
     await pill(page, '공유하기').click();
     await page.waitForFunction(() => window.shared.length === 1);
-    await pill(page, '4쿼터 모아보기').click();
+    await pill(page, '출전표').click();
     await pill(page, '공유하기').click();
     await page.waitForFunction(() => window.shared.length === 2);
 
     const shared = await page.evaluate(() => window.shared.map(({ title, names }) => ({ title, names })));
     expect(shared).toEqual([
       { title: 'FC테스트 포메이션', names: ['formation_Q1.png', 'formation_Q2.png'] },
-      { title: 'FC테스트 포메이션', names: ['formation_Q1.png', 'formation_Q2.png', 'formation_all.png'] },
+      { title: 'FC테스트 포메이션', names: ['formation_Q1.png', 'formation_Q2.png', 'formation_table.png'] },
     ]);
   });
 

@@ -32,7 +32,7 @@ const FormationSkeleton = () => {
         <p className="px-4.5 pt-1.5 text-xs">&nbsp;</p>
         <div inert>
           {!isLowScreen && <UnassignedPlayers loading />}
-          <FormationActions isLowScreen={isLowScreen} />
+          <FormationActions />
         </div>
       </div>
     </div>
