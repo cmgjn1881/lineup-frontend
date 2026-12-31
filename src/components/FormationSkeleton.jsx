@@ -1,7 +1,7 @@
 import React from 'react';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { calculateInitialFormation } from '../utils/formationConstants';
-import { LOW_SCREEN, PITCH_INSET, PITCH_SIZE } from '../utils/formationLayout';
+import { KEEPER_GAP, LOW_SCREEN, PITCH_INSET, PITCH_SIZE } from '../utils/formationLayout';
 import LoadingOverlay from './common/LoadingOverlay';
 import { ShimmerLine } from './common/Shimmer';
 import FootballPitch from './FootballPitch';
@@ -22,9 +22,9 @@ const FormationSkeleton = () => {
       <div inert className="grow min-h-0 [container-type:size] overflow-hidden px-4.5 pb-1">
         <ShimmerLine className="h-7" barClassName="w-[45%] h-2.5" />
         <QuarterTabs activeQuarter={1} />
-        <FootballPitch className={`${PITCH_SIZE} ${PITCH_INSET}`}>
+        <FootballPitch className={`${PITCH_SIZE} ${PITCH_INSET} ${KEEPER_GAP}`}>
           {SLOTS.map((player) => (
-            <PitchSlot key={player.id} player={player} />
+            <PitchSlot key={player.id} player={player} formation={SLOTS} />
           ))}
         </FootballPitch>
       </div>

@@ -1,16 +1,18 @@
 import React from 'react';
+import { getSlotTop } from '../utils/formationLayout';
 import PlayerIcon from './PlayerIcon';
 
 // 경기장 위의 한 자리. 위치가 바뀌면(불러오기, 자리 교체 등) 새 자리로 미끄러지듯 움직이고, 끄는 동안에는 손을 바로 따라갑니다.
+// formation: 이 쿼터의 모든 자리. 골키퍼와 겹치지 않는 높이를 정할 때 씁니다.
 // isSwapping: 지금 놓으면 서로 자리가 바뀌는 두 선수
-const PitchSlot = ({ player, isDimmed = false, isDragging = false, isSwapping = false, isTarget, isSelected, quarters, ...props }) => (
+const PitchSlot = ({ player, formation, isDimmed = false, isDragging = false, isSwapping = false, isTarget, isSelected, quarters, ...props }) => (
   <div
     {...props}
     className={`absolute ${isDimmed && !isSwapping ? 'opacity-45' : ''} ${
       isDragging ? '' : 'transition-[left,top] duration-500 ease-spring motion-reduce:transition-none'
     }`}
     style={{
-      top: `clamp(var(--inset-top), ${player.y}%, 100% - var(--inset-bottom))`,
+      top: getSlotTop(player, formation),
       left: `${player.x}%`,
       transform: 'translate(-50%, -50%)',
       zIndex: isDragging ? 10 : 1, // 드래그 중인 선수를 위로 올립니다.

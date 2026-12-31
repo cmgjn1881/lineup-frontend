@@ -20,7 +20,12 @@ const PlayerIcon = ({ player, isLifted = false, isGlowing = false, isTarget = fa
       className="relative w-16 h-21 compact:w-12 compact:h-15 flex flex-col items-center justify-center cursor-grab select-none"
       draggable="false" // 브라우저의 기본 드래그를 막습니다.
     >
-      <div className="px-1 rounded-tag bg-black/55 text-[10px] leading-3.5 compact:text-[9px] compact:leading-3 font-semibold text-ink whitespace-nowrap">
+      {/* 골키퍼는 유니폼으로 구분되므로 자리 이름을 숨겨, 바로 앞의 수비수와 겹치지 않게 합니다. */}
+      <div
+        className={`px-1 rounded-tag bg-black/55 text-[10px] leading-3.5 compact:text-[9px] compact:leading-3 font-semibold text-ink whitespace-nowrap ${
+          posKey === 'GK' && dbPlayerId ? 'opacity-0' : ''
+        }`}
+      >
         {posKey}
       </div>
       <Shirt

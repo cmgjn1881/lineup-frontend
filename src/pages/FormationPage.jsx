@@ -18,7 +18,7 @@ import ShareScreen from '../components/ShareScreen';
 import QuarterStatusSheet from '../components/QuarterStatusSheet';
 import SlotSheet from '../components/SlotSheet';
 import UnassignedPlayers from '../components/UnassignedPlayers';
-import { LOW_SCREEN, PITCH_INSET, PITCH_SIZE } from '../utils/formationLayout';
+import { KEEPER_GAP, LOW_SCREEN, PITCH_INSET, PITCH_SIZE } from '../utils/formationLayout';
 import { formatMatch } from '../utils/matchInfo';
 import { toPlayer } from '../utils/players';
 import { compareByPosition, putMatchingFirst } from '../utils/positions';
@@ -325,13 +325,14 @@ const FormationPage = ({ team, teamId }) => {
           onSelect={handleSelectQuarter}
         />
 
-        <FootballPitch ref={setPitchRef} className={`${PITCH_SIZE} ${PITCH_INSET}`} onClick={handlePitchClick}>
+        <FootballPitch ref={setPitchRef} className={`${PITCH_SIZE} ${PITCH_INSET} ${KEEPER_GAP}`} onClick={handlePitchClick}>
           {dropPosKey && <DropZone posKey={dropPosKey} />}
           {formationsByQuarter[activeQuarter]?.map((player) => (
             <PitchSlot
               key={player.id}
               // 끄는 동안에는 놓으면 바뀔 포지션을 보여줍니다.
               player={player.id === draggingId && dropPosKey ? { ...player, posKey: dropPosKey } : player}
+              formation={formationsByQuarter[activeQuarter]}
               isDimmed={selectedSlot && !isLowScreen && player.id !== selectedSlotId}
               isDragging={player.id === draggingId}
               isSwapping={swapTargetId !== null && (player.id === draggingId || player.id === swapTargetId)}
