@@ -1,9 +1,12 @@
 import React, { useId } from 'react';
+import { useCloseRequest } from '../../hooks/useCloseRequest';
 
 // 모든 모달의 공통 틀. actions에 넣은 버튼은 같은 너비로 나란히 놓입니다.
-// onBackdropClick: 창 바깥을 눌렀을 때. 없으면 버튼으로만 닫힙니다.
-const Modal = ({ title, actions, onBackdropClick, children }) => {
+// onClose: 뒤로가기를 했을 때.
+// onBackdropClick: 창 바깥을 눌렀을 때. 없으면 바깥을 눌러도 닫히지 않습니다.
+const Modal = ({ title, actions, onClose, onBackdropClick, children }) => {
   const titleId = useId();
+  useCloseRequest(onClose);
 
   return (
     <div

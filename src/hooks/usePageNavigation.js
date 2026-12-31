@@ -1,6 +1,6 @@
 // src/hooks/usePageNavigation.js
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 
 export const usePageNavigation = (isDirty, onResetConfirm) => {
@@ -12,6 +12,19 @@ export const usePageNavigation = (isDirty, onResetConfirm) => {
     ({ currentLocation, nextLocation, historyAction }) =>
       isDirty && historyAction !== 'REPLACE' && currentLocation.pathname !== nextLocation.pathname
   );
+
+  // 나갈지 묻는 동안 저장이 끝났으면 더 물을 필요가 없습니다.
+  useEffect(() => {
+    if (!isDirty && blocker.state === 'blocked') blocker.reset();
+  }, [isDirty, blocker]);
+
+  // 새로고침하거나 탭을 닫을 때는 브라우저의 확인 창을 띄웁니다. (문구는 바꿀 수 없고, 아이폰에서는 뜨지 않을 수 있습니다.)
+  useEffect(() => {
+    if (!isDirty) return;
+    const askBeforeUnload = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', askBeforeUnload);
+    return () => window.removeEventListener('beforeunload', askBeforeUnload);
+  }, [isDirty]);
 
   // 포메이션 초기화 핸들러
   const handleReset = () => {

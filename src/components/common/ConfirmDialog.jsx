@@ -18,6 +18,7 @@ const ConfirmDialog = ({
   return (
     <Modal
       title={title}
+      onClose={onClose}
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>

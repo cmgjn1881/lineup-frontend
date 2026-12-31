@@ -56,9 +56,9 @@ export class ApiClient {
   updateFormation = (formationId, formationData) => this.client.put(`/formation/${formationId}`, formationData);
   // 하나라도 삭제할 수 없으면 서버는 아무것도 삭제하지 않고 400으로 응답합니다.
   deleteFormations = (formationIds) => this.client.delete(`/formation`, { params: { ids: formationIds.join(',') } });
-  // 최근에 만든 순서. 응답: { content, page, size, hasNext, totalCount }
+  // 최근에 만들거나 수정한 순서. 응답: { content, page, size, hasNext, totalCount }
   getFormationPage = (teamId, { page = 0, size = FORMATION_PAGE_SIZE } = {}) =>
-    this.client.get(`/formation/page`, { params: { teamId, page, size, sort: 'createdAt' } });
+    this.client.get(`/formation/page`, { params: { teamId, page, size, sort: 'updatedAt' } });
   // 모든 팀에서 가장 가까운 경기 하나(teamId, teamName 포함). 없으면 204로 응답해 본문이 비어 있습니다.
   getUpcomingFormation = () => this.client.get(`/formation/upcoming`);
   getFormationDetail = (formationId) => this.client.get(`/formation/${formationId}`);

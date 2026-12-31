@@ -495,6 +495,24 @@ test.describe('선수 관리', () => {
       await expect(button(page, '삭제할 선수를 선택하세요')).toBeHidden();
     });
 
+    test('목록을 내린 상태에서도 삭제하는 동안의 안내가 화면을 덮는다', async ({ page }) => {
+      let finish;
+      await page.route('**/api/teams/1/players?*', async (route) => {
+        await new Promise((resolve) => (finish = resolve));
+        return route.fallback();
+      });
+      await page.setViewportSize({ width: 430, height: 500 });
+      await row(page, '선수11').click();
+      expect(await page.locator('main').evaluate((main) => main.scrollTop)).toBeGreaterThan(0);
+      await button(page, '1명 삭제').click();
+      await confirm(page, '삭제').click();
+      const overlay = page.getByRole('status').filter({ hasText: '선수 삭제 중...' });
+      expect(await overlay.boundingBox()).toEqual({ x: 0, y: 56, width: 430, height: 444 });
+      await expect.poll(() => !!finish).toBe(true);
+      finish();
+      await expect(overlay).toBeHidden();
+    });
+
     test('실패하면 이유를 알리고 고른 선수를 그대로 둔다', async ({ page }) => {
       const message = '존재하지 않거나 삭제할 권한이 없는 선수가 있습니다: [3]';
       await page.route('**/api/teams/1/players?*', (route) => route.fulfill({ status: 400, json: { status: 400, message } }));

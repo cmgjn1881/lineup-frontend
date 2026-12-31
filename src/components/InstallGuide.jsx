@@ -9,6 +9,7 @@ import {
   getKakaoExternalUrl,
   isInstallGuideDismissed,
 } from '../utils/installGuide';
+import { useCloseRequest } from '../hooks/useCloseRequest';
 
 const PRIMARY_BUTTON = 'block w-full py-3 rounded-xl bg-[#63FF70] text-black text-center font-semibold';
 
@@ -95,14 +96,15 @@ const GUIDES = {
 const InstallGuide = () => {
   const [type, setType] = useState(() => (isInstallGuideDismissed() ? null : getInstallGuideType()));
 
-  if (!type) return null;
-
-  const { title, description, dismissLabel, content } = GUIDES[type];
-
   const handleDismiss = () => {
     dismissInstallGuide(type);
     setType(null);
   };
+  useCloseRequest(handleDismiss, !!type);
+
+  if (!type) return null;
+
+  const { title, description, dismissLabel, content } = GUIDES[type];
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60">

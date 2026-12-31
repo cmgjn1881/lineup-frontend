@@ -1,9 +1,10 @@
-import React, { useEffect, useId } from 'react';
+import React, { useId } from 'react';
 import { ChevronLeft } from 'lucide-react';
+import { useCloseRequest } from '../../hooks/useCloseRequest';
 import { useDragToClose } from '../../hooks/useDragToClose';
 
-// 아래에서 올라오는 시트의 공통 틀. 바깥을 누르거나 아래로 끌면(키보드는 Esc) 닫힙니다.
-// 시트 안에서 화면이 바뀌면 onBack으로 돌아가기 버튼을, action으로 제목 오른쪽 버튼을 넣습니다.
+// 아래에서 올라오는 시트의 공통 틀. 바깥을 누르거나 아래로 끌거나 뒤로가기를 하면 닫힙니다.
+// 시트 안에서 화면이 바뀌면 onBack으로 돌아가기 버튼(뒤로가기도 같은 동작)을, action으로 제목 오른쪽 버튼을 넣습니다.
 const BottomSheet = ({
   title,
   onClose,
@@ -18,11 +19,7 @@ const BottomSheet = ({
   const titleId = useId();
   const sheetRef = useDragToClose(onClose);
 
-  useEffect(() => {
-    const handleKeyDown = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useCloseRequest(onBack ?? onClose);
 
   return (
     <div className="fixed inset-0 z-50 animate-fade-in motion-reduce:animate-none">

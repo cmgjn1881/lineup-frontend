@@ -43,10 +43,11 @@ export const SAVED_FORMATION = {
 const UPCOMING_FROM_MS = 60 * 60 * 1000;
 
 // 목록에서는 배치 대신 1쿼터 썸네일과 작성한 쿼터 수를 응답합니다.
-const toListItem = ({ formationId, name, createdAt, matchAt, matchPlace, opponent, placements }) => ({
+const toListItem = ({ formationId, name, createdAt, updatedAt = createdAt, matchAt, matchPlace, opponent, placements }) => ({
   formationId,
   name,
   createdAt,
+  updatedAt,
   matchAt,
   matchPlace,
   opponent,
@@ -150,7 +151,7 @@ export const mockApi = async (page, { identities = IDENTITIES, teamsFail = false
       const [page, size] = [Number(query.get('page') ?? 0), Number(query.get('size') ?? 10)];
       const all = formations
         .filter((f) => String(f.teamId) === query.get('teamId'))
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt) || b.formationId - a.formationId);
+        .sort((a, b) => new Date(b.updatedAt ?? b.createdAt) - new Date(a.updatedAt ?? a.createdAt) || b.formationId - a.formationId);
       const content = all.slice(page * size, (page + 1) * size).map(toListItem);
       return { json: { content, page, size, hasNext: (page + 1) * size < all.length, totalCount: all.length } };
     }],
