@@ -15,7 +15,8 @@ const PitchSlot = ({ player, formation, isDimmed = false, isDragging = false, is
       top: getSlotTop(player, formation),
       left: `${player.x}%`,
       transform: 'translate(-50%, -50%)',
-      zIndex: isDragging ? 10 : 1, // 드래그 중인 선수를 위로 올립니다.
+      // 겹치면 위쪽 선수의 이름이 아래 선수의 자리 이름에 가리지 않게 합니다. 드래그 중인 선수는 가장 앞에 둡니다.
+      zIndex: isDragging ? 101 : 100 - Math.round(player.y),
       touchAction: 'none', // 끄는 동안 화면이 스크롤되거나 새로고침되지 않게 합니다.
     }}
   >

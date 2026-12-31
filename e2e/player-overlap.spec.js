@@ -27,7 +27,7 @@ for (const { maxOverlap, ...viewport } of [
   { width: 430, height: 932, maxOverlap: 1 },
   { width: 390, height: 844, maxOverlap: 1 },
   { width: 390, height: 664, maxOverlap: 1 },
-  { width: 375, height: 553, maxOverlap: 14 },
+  { width: 375, height: 553, maxOverlap: 12 },
 ]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
@@ -47,6 +47,19 @@ for (const { maxOverlap, ...viewport } of [
           .poll(async () => (await visibleBox(page, CDM)).bottom - (await visibleBox(page, GK)).top)
           .toBeLessThanOrEqual(maxOverlap);
       }
+    });
+
+    test('위아래로 이웃한 자리의 선수가 겹치지 않고, 겹치면 위쪽 선수가 앞에 보인다', async ({ page }) => {
+      test.skip(viewport.height < 600, '아주 낮은 화면은 자리가 모자라 겹칩니다.');
+      await dropAt(page, LCB, 78);
+      await expect.poll(async () => (await getSlots(page))[LCB].position).toBe('CB');
+      await expect
+        .poll(async () => (await visibleBox(page, CDM)).bottom - (await visibleBox(page, LCB)).top)
+        .toBeLessThanOrEqual(1);
+
+      const zIndex = (index) => icons(page).nth(index).evaluate((el) => Number(el.parentElement.style.zIndex));
+      expect(await zIndex(CDM)).toBeGreaterThan(await zIndex(LCB));
+      expect(await zIndex(LCB)).toBeGreaterThan(await zIndex(GK));
     });
 
     test('수비수는 모두 같은 높이까지 내려가고, 옆으로 끌어도 높이가 바뀌지 않는다', async ({ page }) => {

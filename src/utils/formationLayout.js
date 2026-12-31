@@ -8,10 +8,10 @@ export const PITCH_SIZE = 'h-[max(10rem,min(100cqh-6rem,150cqw))]';
 
 // 맨 위나 아래에 있는 선수의 이름과 출전 막대가 경기장 밖으로 잘리지 않도록 남겨 두는 높이.
 // 화면에 그리는 위치만 바꾸고, 저장하는 좌표는 그대로입니다.
-export const PITCH_INSET = '[--inset-top:2.5rem] [--inset-bottom:3.125rem] compact:[--inset-top:1.875rem] compact:[--inset-bottom:2.375rem]';
+export const PITCH_INSET = '[--inset-top:2.25rem] [--inset-bottom:2.75rem] compact:[--inset-top:1.75rem] compact:[--inset-bottom:2.25rem]';
 
 // 수비수가 골키퍼와 겹치지 않으려면 떨어져야 하는 높이
-export const KEEPER_GAP = '[--keeper-gap:4.125rem] compact:[--keeper-gap:3.125rem]';
+export const KEEPER_GAP = '[--keeper-gap:3.75rem] compact:[--keeper-gap:3rem]';
 
 // 선수를 그릴 높이. 필드 선수는 모두 골키퍼와 겹치지 않는 같은 높이까지만 내려갑니다. 저장하는 좌표는 그대로입니다.
 export const getSlotTop = (player, formation) => {

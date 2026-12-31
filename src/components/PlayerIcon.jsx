@@ -17,7 +17,7 @@ const PlayerIcon = ({ player, isLifted = false, isGlowing = false, isTarget = fa
     <div
       data-player-icon
       data-swapping={isGlowing || undefined}
-      className="relative w-16 h-21 compact:w-12 compact:h-15 flex flex-col items-center justify-center cursor-grab select-none"
+      className="relative w-16 h-19 compact:w-12 compact:h-14 flex flex-col items-center justify-center cursor-grab select-none"
       draggable="false" // 브라우저의 기본 드래그를 막습니다.
     >
       {/* 골키퍼는 유니폼으로 구분되므로 자리 이름을 숨겨, 바로 앞의 수비수와 겹치지 않게 합니다. */}
@@ -33,7 +33,8 @@ const PlayerIcon = ({ player, isLifted = false, isGlowing = false, isTarget = fa
         isGoalkeeper={posKey === 'GK'}
         isGuest={guest}
         isEmpty={!dbPlayerId}
-        className={`w-11 h-11 compact:w-8 compact:h-8 transition duration-150 ${
+        // 그림 위아래의 빈 공간만큼 글자를 붙여, 위아래 자리의 선수와 겹치지 않게 합니다.
+        className={`w-10 h-10 -my-[3px] compact:w-8 compact:h-8 compact:-my-0.5 transition duration-150 ${
           isGlowing ? 'filter-(--filter-swap-glow)' : 'drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]'
         } ${isLifted ? 'scale-115 -translate-y-[3px]' : ''} ${isSelected ? 'rounded-full outline-2 outline-accent-text' : ''} ${isTarget ? 'animate-wobble motion-reduce:animate-none rounded-full outline-[1.5px] outline-dashed outline-accent-text' : ''}`}
       />
