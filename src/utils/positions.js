@@ -23,5 +23,9 @@ export const putMatchingFirst = (players, posKey) => {
 // 등번호 순서로 정렬합니다. 등번호가 없는 용병은 뒤로 갑니다.
 export const compareNumbers = (a, b) => (a ?? Infinity) === (b ?? Infinity) ? 0 : (a ?? Infinity) - (b ?? Infinity);
 
-// 공격수부터 골키퍼 순서로 정렬합니다. 알 수 없는 포지션(-1)은 가장 뒤로 갑니다.
-export const compareByPosition = (a, b) => POSITION_GROUPS.indexOf(b.position) - POSITION_GROUPS.indexOf(a.position);
+// 골키퍼부터 공격수 순서로 정렬합니다. 알 수 없는 포지션은 가장 뒤로 갑니다.
+const getPositionOrder = ({ position }) => {
+  const order = POSITION_GROUPS.indexOf(getPositionGroup(position));
+  return order === -1 ? POSITION_GROUPS.length : order;
+};
+export const compareByPosition = (a, b) => getPositionOrder(a) - getPositionOrder(b);

@@ -148,6 +148,42 @@ test('용병은 어디에서나 등번호 대신 조끼로 표시한다', async 
   await expect(vests(page.getByRole('dialog', { name: '라인업 공유' })).first()).toBeVisible();
 });
 
+test('배정되지 않은 선수는 GK, DF, MF, FW 순으로 나온다', async ({ page }) => {
+  const positions = ['FW', 'MF', 'GK', 'DF', 'FW', 'DF'];
+  await mockApi(page, { players: positions.map((position, i) => ({ playerId: i + 1, name: `선수${i + 1}`, number: i + 1, position })) });
+  await page.reload();
+  const names = () => list(page).getByRole('button', { name: /선수\d+ / }).allTextContents().then((texts) => texts.map((text) => text.match(/선수(\d)/)[1]));
+  await expect.poll(names).toEqual(['3', '4', '6', '2', '1', '5']);
+
+  // 자리를 고르면 그 자리에 맞는 선수가 먼저 오고, 나머지는 같은 순서입니다.
+  await icons(page).nth(CDM).click();
+  await expect.poll(names).toEqual(['2', '3', '4', '6', '1', '5']);
+});
+
+test('출전 현황의 평균과 최소는 골키퍼를 포함해 한 쿼터라도 뛰는 선수로만 계산한다', async ({ page }) => {
+  const stats = page.getByRole('dialog', { name: '출전 현황' }).getByText(/^평균/).locator('..');
+  await button(page, '출전 현황').click();
+  await expect(stats).toHaveText('평균 0.0쿼터최소 0최대 0');
+  await page.keyboard.press('Escape');
+
+  // 11명 중 3명만 뛰고, 골키퍼(선수1)는 두 쿼터를 뜁니다.
+  const assign = async (name, slot) => {
+    await player(page, name).click();
+    await icons(page).nth(slot).click();
+  };
+  await assign('선수7', CDM);
+  await assign('선수8', CDM + 1);
+  await assign('선수1', 0);
+  await quarterTab(page, 2).click();
+  await assign('선수1', 0);
+  await button(page, '출전 현황').click();
+  await expect(stats).toHaveText('평균 1.3쿼터최소 1최대 2');
+
+  // 많이 뛴 선수가 위에 오고, 같으면 등번호 순서입니다.
+  const rows = page.getByRole('dialog', { name: '출전 현황' }).getByRole('listitem');
+  for (const [index, name] of ['선수1', '선수7', '선수8', '선수2'].entries()) await expect(rows.nth(index)).toContainText(name);
+});
+
 test('출전 현황에 선수별 출전 쿼터를 보여준다', async ({ page }) => {
   await player(page, '선수7').click();
   await icons(page).nth(CDM).click();
@@ -157,8 +193,8 @@ test('출전 현황에 선수별 출전 쿼터를 보여준다', async ({ page }
   const row = sheet.getByRole('listitem').filter({ hasText: '선수7' });
   await expect(row.getByRole('img', { name: '1쿼터 출전' })).toBeVisible();
   await expect(row.getByRole('img', { name: '2쿼터 미출전' })).toBeVisible();
-  // 적게 뛴 선수가 위에 오므로 한 쿼터를 뛴 선수7이 마지막입니다.
-  await expect(sheet.getByRole('listitem').last()).toContainText('선수7');
+  // 많이 뛴 선수가 위에 오므로 한 쿼터를 뛴 선수7이 처음입니다.
+  await expect(sheet.getByRole('listitem').first()).toContainText('선수7');
 
   await expect(button(page, '닫기')).toBeHidden();
   await page.mouse.click(200, 30);

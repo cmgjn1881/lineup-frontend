@@ -70,6 +70,41 @@ test.describe('선수 탭과 드래그', () => {
   });
 });
 
+test.describe('자리가 바뀔 선수 표시', () => {
+  const swapping = (page) =>
+    icons(page).evaluateAll((elements) => elements.flatMap((el, index) => ('swapping' in el.dataset ? [index] : [])));
+  const moveTo = (page, { x, y }) => page.mouse.move(x, y, { steps: 8 });
+
+  test('겹치면 두 선수를 함께 표시하고, 놓으면 그 둘이 바뀐다', async ({ page }) => {
+    await loadSavedFormation(page);
+    const from = await iconCenter(page, RCM);
+    const target = await iconCenter(page, LCM);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await moveTo(page, target);
+    await expect.poll(() => swapping(page)).toEqual([RCM, LCM]);
+    await page.mouse.up();
+    await expect.poll(() => swapping(page)).toEqual([]);
+    expect((await getSlots(page))[LCM].position).toBe('RCM');
+  });
+
+  test('겹치지 않아도 자리가 바뀌는 구역이면 표시하고, 빈 구역으로 옮기면 사라진다', async ({ page }) => {
+    await loadSavedFormation(page);
+    const before = await getSlots(page);
+    const from = await iconCenter(page, CDM);
+    const lcm = await iconCenter(page, LCM);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await moveTo(page, { x: lcm.x, y: lcm.y + 35 });
+    await expect.poll(() => swapping(page)).toEqual([CDM, LCM]);
+    await moveTo(page, { x: from.x, y: from.y - 90 });
+    await expect.poll(() => swapping(page)).toEqual([]);
+    await page.mouse.up();
+    await expect.poll(async () => (await getSlots(page))[CDM].position).toBe('CM');
+    expect((await getSlots(page))[LCM]).toEqual(before[LCM]);
+  });
+});
+
 test.describe('손가락으로 드래그', () => {
   test.use({ hasTouch: true });
 
