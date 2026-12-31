@@ -7,7 +7,7 @@ const FootballPitch = forwardRef(({ children, className = 'aspect-2/3', onClick 
   <div
     ref={ref}
     onClick={onClick}
-    className={`relative w-full rounded-control overflow-hidden bg-grass-a ${className}`}
+    className={`relative isolate w-full rounded-control overflow-hidden bg-grass-a ${className}`}
     style={{ touchAction: 'pan-y' }} // 잔디를 끌면 화면이 스크롤됩니다.
   >
     <PitchField />

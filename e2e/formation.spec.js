@@ -105,6 +105,64 @@ test.describe('자리가 바뀔 선수 표시', () => {
   });
 });
 
+test.describe('놓을 구역 표시', () => {
+  const zone = (page) => page.locator('[data-drop-zone]');
+  const position = async (page, index) => (await getSlots(page))[index].position;
+
+  test('끄는 동안 놓을 구역과 포지션을 보여주고, 놓으면 그 포지션이 된다', async ({ page }) => {
+    await loadSavedFormation(page);
+    const from = await iconCenter(page, CDM);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await expect(zone(page)).toHaveCount(0); // 누르기만 했을 때
+
+    await page.mouse.move(from.x, from.y + 5, { steps: 2 });
+    await expect(zone(page)).toHaveAttribute('data-drop-zone', 'CDM');
+
+    await page.mouse.move(from.x, from.y - 90, { steps: 8 });
+    await expect(zone(page)).toHaveAttribute('data-drop-zone', 'CM');
+    expect(await position(page, CDM)).toBe('CM');
+    const box = await zone(page).boundingBox();
+    expect(from.x).toBeGreaterThan(box.x);
+    expect(from.x).toBeLessThan(box.x + box.width);
+    expect(from.y - 90).toBeGreaterThan(box.y);
+    expect(from.y - 90).toBeLessThan(box.y + box.height);
+
+    await page.mouse.up();
+    await expect(zone(page)).toHaveCount(0);
+    expect(await position(page, CDM)).toBe('CM');
+  });
+
+  test('경기장 밖으로 끌면 가장 가까운 가장자리 구역을 표시한다', async ({ page }) => {
+    await loadSavedFormation(page);
+    const from = await iconCenter(page, CDM);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(1, from.y, { steps: 8 });
+    await expect(zone(page)).toHaveAttribute('data-drop-zone', 'LWB');
+    await page.mouse.up();
+    await expect(zone(page)).toHaveCount(0);
+    expect(await position(page, CDM)).toBe('LWB');
+  });
+
+  test('구역 경계에서 다른 선수와 겹치면 그 선수의 구역을 표시하고, 놓으면 그 포지션이 된다', async ({ page }) => {
+    await loadSavedFormation(page);
+    const pitchHeight = await icons(page).first().evaluate((el) => el.parentElement.offsetParent.clientHeight);
+    const lcm = await iconCenter(page, LCM);
+    await dragIcon(page, LCM, { x: lcm.x, y: lcm.y + pitchHeight * 0.05 }); // LCM 구역의 아래쪽 끝
+    await expect.poll(async () => (await iconCenter(page, LCM)).y).toBeCloseTo(lcm.y + pitchHeight * 0.05, 0);
+
+    const from = await iconCenter(page, CDM);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(lcm.x, lcm.y + pitchHeight * 0.09, { steps: 8 }); // 좌표만 보면 LDM 구역
+    await expect(zone(page)).toHaveAttribute('data-drop-zone', 'LCM');
+    await page.mouse.up();
+    expect(await position(page, CDM)).toBe('LCM');
+    expect(await position(page, LCM)).toBe('CDM');
+  });
+});
+
 test.describe('손가락으로 드래그', () => {
   test.use({ hasTouch: true });
 

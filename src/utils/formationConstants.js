@@ -1,59 +1,84 @@
 // src/utils/formationConstants.js
 
-// 축구장 구역 경계 정의 (단위: %)
-// 각 포지션 슬롯의 사각형 경계 (minX, maxX, minY, maxY) 및 중심 좌표를 정의합니다.
+// 구역의 경계(단위: %). PitchField.jsx에 그린 경기장 선에 맞춥니다.
+// 세로: 왼쪽 측면 | 왼쪽 하프스페이스 | 중앙 | 오른쪽 하프스페이스 | 오른쪽 측면. 측면과 하프스페이스는 페널티 박스의 옆선에서 나뉩니다.
+const X = { left: 4, boxLeft: 24, centerLeft: 40, centerRight: 60, boxRight: 76, right: 96 };
+// 가로: 상대 페널티 박스 | 공격 | 공격형 미드필더 | 중앙 미드필더(하프라인) | 수비형 미드필더 | 수비 | 우리 페널티 박스
+const Y = { top: 2.5, boxTop: 16.8, forward: 30, attackingMid: 43, centralMid: 57, defensiveMid: 70, boxBottom: 83.2, bottom: 97.5 };
+
+const LEFT_WING = { minX: X.left, maxX: X.boxLeft };
+const LEFT_HALF = { minX: X.boxLeft, maxX: X.centerLeft };
+const CENTER = { minX: X.centerLeft, maxX: X.centerRight };
+const RIGHT_HALF = { minX: X.centerRight, maxX: X.boxRight };
+const RIGHT_WING = { minX: X.boxRight, maxX: X.right };
+
+const STRIKER_ROW = { minY: Y.top, maxY: Y.boxTop };
+const FORWARD_ROW = { minY: Y.boxTop, maxY: Y.forward };
+const ATTACKING_MID_ROW = { minY: Y.forward, maxY: Y.attackingMid };
+const CENTRAL_MID_ROW = { minY: Y.attackingMid, maxY: Y.centralMid };
+const DEFENSIVE_MID_ROW = { minY: Y.centralMid, maxY: Y.defensiveMid };
+const DEFENSE_ROW = { minY: Y.defensiveMid, maxY: Y.boxBottom };
+// 측면은 두 줄을 한 구역으로 씁니다.
+const WINGER_ROW = { minY: Y.top, maxY: Y.forward };
+const WIDE_MID_ROW = { minY: Y.forward, maxY: Y.centralMid };
+
+// 포지션별 구역과, 기본 배치에서 선수가 서는 위치(centerX, centerY)
 export const SLOT_ZONES_BOUNDS = {
-  // Defense/GK Zone: Y > 85%
-  GK: { minX: 40, maxX: 60, minY: 87, maxY: 100, centerX: 50, centerY: 92 }, // Goalkeeper
+  // Android 앱의 기본 골키퍼 위치(y 86)까지 포함합니다.
+  GK: { ...CENTER, minY: 85, maxY: Y.bottom, centerX: 50, centerY: 92 },
 
-  // Defensive Zone
-  LWB: { minX: 7, maxX: 24, minY: 60, maxY: 73, centerX: 16, centerY: 66 }, // Left Wing Back
-  LB: { minX: 7, maxX: 24, minY: 73, maxY: 85, centerX: 16, centerY: 79 }, // Left Back
-  LCB: { minX: 24, maxX: 40, minY: 71, maxY: 85, centerX: 36, centerY: 78 }, // Left Center Back
-  CB: { minX: 40, maxX: 60, minY: 71, maxY: 85, centerX: 50, centerY: 78 }, // Center Back
-  RCB: { minX: 60, maxX: 76, minY: 71, maxY: 85, centerX: 64, centerY: 78 }, // Right Center Back
-  RB: { minX: 76, maxX: 93, minY: 73, maxY: 85, centerX: 84, centerY: 79 }, // Right Back
-  RWB: { minX: 76, maxX: 93, minY: 60, maxY: 73, centerX: 84, centerY: 66 }, // Right Wing Back
+  LWB: { ...LEFT_WING, ...DEFENSIVE_MID_ROW, centerX: 16, centerY: 66 },
+  LB: { ...LEFT_WING, ...DEFENSE_ROW, centerX: 16, centerY: 79 },
+  LCB: { ...LEFT_HALF, ...DEFENSE_ROW, centerX: 36, centerY: 78 },
+  CB: { ...CENTER, ...DEFENSE_ROW, centerX: 50, centerY: 78 },
+  RCB: { ...RIGHT_HALF, ...DEFENSE_ROW, centerX: 64, centerY: 78 },
+  RB: { ...RIGHT_WING, ...DEFENSE_ROW, centerX: 84, centerY: 79 },
+  RWB: { ...RIGHT_WING, ...DEFENSIVE_MID_ROW, centerX: 84, centerY: 66 },
 
-  // Midfield Zone
-  LDM: { minX: 24, maxX: 40, minY: 57, maxY: 71, centerX: 32, centerY: 64 }, // Left Defensive Mid
-  CDM: { minX: 40, maxX: 60, minY: 57, maxY: 71, centerX: 50, centerY: 64 }, // Central Defensive Mid
-  RDM: { minX: 60, maxX: 76, minY: 57, maxY: 71, centerX: 68, centerY: 64 }, // Right Defensive Mid
+  LDM: { ...LEFT_HALF, ...DEFENSIVE_MID_ROW, centerX: 32, centerY: 64 },
+  CDM: { ...CENTER, ...DEFENSIVE_MID_ROW, centerX: 50, centerY: 64 },
+  RDM: { ...RIGHT_HALF, ...DEFENSIVE_MID_ROW, centerX: 68, centerY: 64 },
 
-  LCM: { minX: 24, maxX: 40, minY: 43, maxY: 57, centerX: 32, centerY: 50 }, // Left Center Mid
-  CM: { minX: 40, maxX: 60, minY: 43, maxY: 57, centerX: 50, centerY: 50 }, // Central Mid
-  RCM: { minX: 60, maxX: 76, minY: 43, maxY: 57, centerX: 68, centerY: 50 }, // Right Center Mid
+  LCM: { ...LEFT_HALF, ...CENTRAL_MID_ROW, centerX: 32, centerY: 50 },
+  CM: { ...CENTER, ...CENTRAL_MID_ROW, centerX: 50, centerY: 50 },
+  RCM: { ...RIGHT_HALF, ...CENTRAL_MID_ROW, centerX: 68, centerY: 50 },
 
-  LAM: { minX: 24, maxX: 40, minY: 29, maxY: 43, centerX: 32, centerY: 36 }, // Left Attacking Mid
-  CAM: { minX: 40, maxX: 60, minY: 29, maxY: 43, centerX: 50, centerY: 36 }, // Central Attacking Mid
-  RAM: { minX: 60, maxX: 76, minY: 29, maxY: 43, centerX: 68, centerY: 36 }, // Right Attacking Mid
+  LAM: { ...LEFT_HALF, ...ATTACKING_MID_ROW, centerX: 32, centerY: 36 },
+  CAM: { ...CENTER, ...ATTACKING_MID_ROW, centerX: 50, centerY: 36 },
+  RAM: { ...RIGHT_HALF, ...ATTACKING_MID_ROW, centerX: 68, centerY: 36 },
 
-  LM: { minX: 7, maxX: 24, minY: 30, maxY: 60, centerX: 16, centerY: 45 }, // Left Mid
-  RM: { minX: 76, maxX: 93, minY: 30, maxY: 60, centerX: 84, centerY: 45 }, // Right Mid
+  LM: { ...LEFT_WING, ...WIDE_MID_ROW, centerX: 16, centerY: 45 },
+  RM: { ...RIGHT_WING, ...WIDE_MID_ROW, centerX: 84, centerY: 45 },
 
-  // Forward Zone
-  LW: { minX: 7, maxX: 24, minY: 0, maxY: 30, centerX: 16, centerY: 15 }, // Left Wing
-  LS: { minX: 24, maxX: 40, minY: 0, maxY: 15, centerX: 32, centerY: 7 }, // Left Striker
-  ST: { minX: 40, maxX: 60, minY: 0, maxY: 15, centerX: 50, centerY: 9 }, // Striker
-  RS: { minX: 60, maxX: 76, minY: 0, maxY: 15, centerX: 68, centerY: 7 }, // Right Striker
-  RW: { minX: 76, maxX: 93, minY: 0, maxY: 30, centerX: 84, centerY: 15 }, // Right Wing
+  LW: { ...LEFT_WING, ...WINGER_ROW, centerX: 16, centerY: 15 },
+  LS: { ...LEFT_HALF, ...STRIKER_ROW, centerX: 32, centerY: 7 },
+  ST: { ...CENTER, ...STRIKER_ROW, centerX: 50, centerY: 9 },
+  RS: { ...RIGHT_HALF, ...STRIKER_ROW, centerX: 68, centerY: 7 },
+  RW: { ...RIGHT_WING, ...WINGER_ROW, centerX: 84, centerY: 15 },
 
-  LF: { minX: 24, maxX: 40, minY: 15, maxY: 29, centerX: 32, centerY: 22 }, // Left Forward
-  CF: { minX: 40, maxX: 60, minY: 15, maxY: 29, centerX: 50, centerY: 22 }, // Center Forward
-  RF: { minX: 60, maxX: 76, minY: 15, maxY: 29, centerX: 68, centerY: 22 }, // Right Forward
+  LF: { ...LEFT_HALF, ...FORWARD_ROW, centerX: 32, centerY: 22 },
+  CF: { ...CENTER, ...FORWARD_ROW, centerX: 50, centerY: 22 },
+  RF: { ...RIGHT_HALF, ...FORWARD_ROW, centerX: 68, centerY: 22 },
 };
 
-// 좌표가 들어 있는 구역의 posKey를 찾습니다. 어느 구역에도 없으면 null입니다.
-export const findZoneKeyByCoordinates = (dropX, dropY) => {
-  for (const [posKey, bounds] of Object.entries(SLOT_ZONES_BOUNDS)) {
-    const isXInBound = dropX >= bounds.minX && dropX <= bounds.maxX;
-    const isYInBound = dropY >= bounds.minY && dropY <= bounds.maxY;
+// 좌표에서 구역까지의 거리. 구역 안이면 0입니다.
+const distanceToZone = (x, y, { minX, maxX, minY, maxY }) =>
+  Math.hypot(Math.max(minX - x, 0, x - maxX), Math.max(minY - y, 0, y - maxY));
 
-    if (isXInBound && isYInBound) {
-      return posKey;
+// 좌표가 들어 있는 구역의 posKey를 찾습니다. 경기장 선 밖처럼 구역이 없는 곳이면 가장 가까운 필드 선수 구역을 씁니다.
+export const findZoneKeyByCoordinates = (x, y) => {
+  if (distanceToZone(x, y, SLOT_ZONES_BOUNDS.GK) === 0) return 'GK';
+
+  let nearest = null;
+  let nearestDistance = Infinity;
+  for (const [posKey, bounds] of Object.entries(SLOT_ZONES_BOUNDS)) {
+    const distance = distanceToZone(x, y, bounds);
+    if (posKey !== 'GK' && distance < nearestDistance) {
+      nearest = posKey;
+      nearestDistance = distance;
     }
   }
-  return null;
+  return nearest;
 };
 
 // 4-3-3 배치의 자리. 이 순서대로 1번부터 id를 붙입니다.

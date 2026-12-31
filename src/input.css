@@ -40,6 +40,7 @@
   --color-grass-a: #173a24;
   --color-grass-b: #153521;
   --color-chalk: #ffffff52;
+  --color-drop-zone: #7dff5c; /* 끌던 선수를 놓을 구역 */
 
   /* 공유 카드 */
   --color-share-card: #0f0a1c;
@@ -93,7 +94,7 @@
 
 /* 포메이션 화면의 스크롤 영역이 낮으면 선수 아이콘을 작게 그립니다. formationLayout.js의 PITCH_SIZE 참고 */
 @custom-variant compact {
-  @container (height < 490px) {
+  @container (height < 540px) {
     @slot;
   }
 }
