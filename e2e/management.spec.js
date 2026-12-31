@@ -26,19 +26,28 @@ test.describe('팀 관리', () => {
     await expect(button(page, '팀 추가하기')).toBeHidden();
   });
 
-  test('팀을 삭제하면 확인을 거쳐 그 팀만 사라지고, 다시 추가할 수 있다', async ({ page }) => {
-    await expect(team(page, '다른팀')).toBeVisible();
+  const openDelete = async (page) => {
+    await team(page, '다른팀').click();
+    await button(page, '다른팀 더보기').click();
+    await button(page, '팀 삭제').click();
+  };
+
+  test('팀 화면에서 삭제하면 확인을 거쳐 홈으로 가고, 그 팀만 사라져 다시 추가할 수 있다', async ({ page }) => {
     await expect(button(page, '팀 추가하기')).toBeHidden();
-    await button(page, '편집').click();
-    await button(page, '팀 다른팀 삭제').click();
+    await expect(button(page, '편집')).toBeHidden(); // 홈에서는 삭제하지 않습니다.
+    await openDelete(page);
     await expect(page.getByText("정말로 '다른팀' 팀을 삭제하시겠습니까?")).toBeVisible();
     expect(calls).not.toContain('DELETE /api/teams/2');
     await button(page, '삭제').click();
 
+    await expect(page).toHaveURL(/#\/teams$/);
+    await expect(team(page, 'FC테스트')).toBeVisible();
     await expect(team(page, '다른팀')).toBeHidden();
     await expect(team(page, 'FC테스트')).toBeVisible();
     expect(calls).toContain('DELETE /api/teams/2');
     await expect(button(page, '팀 추가하기')).toBeVisible();
+    await page.goBack(); // 지운 팀의 화면은 방문 기록에 남지 않습니다.
+    await expect(page).toHaveURL(/#\/teams$/);
   });
 
   test('팀이 없으면 안내만 보여주고, 첫 팀을 만들면 목록이 나온다', async ({ page }) => {
@@ -57,13 +66,85 @@ test.describe('팀 관리', () => {
     await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
   });
 
-  test('삭제를 취소하면 팀이 남는다', async ({ page }) => {
-    await button(page, '편집').click();
-    await button(page, '팀 다른팀 삭제').click();
+  test('삭제를 취소하거나 실패하면 팀 화면에 그대로 남는다', async ({ page }) => {
+    const title = page.getByRole('heading', { name: '다른팀' });
+    await openDelete(page);
     await button(page, '취소').click();
-
-    await expect(team(page, '다른팀')).toBeVisible();
+    await expect(title).toBeVisible();
     expect(calls.filter((call) => call.startsWith('DELETE'))).toEqual([]);
+
+    await page.route('**/api/teams/2', (route) => route.fulfill({ status: 500, json: { message: '서버 오류입니다.' } }));
+    await button(page, '다른팀 더보기').click();
+    await button(page, '팀 삭제').click();
+    await button(page, '삭제').click();
+    await expect(page.getByText('서버 오류입니다.')).toBeVisible();
+    await expect(page.getByText('팀 삭제 중...')).toBeHidden();
+    await expect(title).toBeVisible();
+  });
+});
+
+test.describe('팀 이름 수정', () => {
+  const nameInput = (page) => page.getByRole('dialog', { name: '팀 이름 수정' }).getByRole('textbox', { name: '팀 이름' });
+  const openRename = async (page) => {
+    await button(page, 'FC테스트 더보기').click();
+    await button(page, '팀 이름 수정').click();
+    await expect(nameInput(page)).toHaveValue('FC테스트');
+  };
+
+  test('바꾼 이름이 팀 화면과 다른 화면에 나오고, 새로고침해도 유지된다', async ({ page }) => {
+    await page.goto('/#/teams');
+    await page.locator('a[href="#/teams/1"]').click();
+    await openRename(page);
+    await expect(button(page, '저장')).toBeDisabled(); // 그대로이거나 비어 있으면 저장할 수 없습니다.
+    await nameInput(page).fill('  ');
+    await expect(button(page, '저장')).toBeDisabled();
+    await nameInput(page).fill(' FC새이름 ');
+    await button(page, '저장').click();
+
+    const title = page.getByRole('heading', { name: 'FC새이름' });
+    await expect(title).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    expect(calls).toContain('PUT /api/teams/1');
+    await page.reload();
+    await expect(title).toBeVisible();
+
+    await page.getByRole('link', { name: '새 라인업' }).click();
+    await expect(page.getByRole('banner')).toContainText('FC새이름');
+    await button(page, '뒤로 가기').click();
+    await expect(title).toBeVisible();
+    await button(page, '뒤로 가기').click(); // 이름을 바꿔도 방문 기록이 늘지 않아 바로 홈으로 갑니다.
+    await expect(page.getByRole('link').filter({ hasText: 'FC새이름' })).toBeVisible();
+  });
+
+  test('주소로 바로 연 화면에서도 수정할 수 있고, 메뉴 바깥을 누르면 메뉴만 닫힌다', async ({ page }) => {
+    await page.goto('/#/teams/1');
+    await button(page, 'FC테스트 더보기').click();
+    await expect(button(page, '팀 이름 수정')).toBeInViewport({ ratio: 1 });
+    const box = await page.getByRole('link', { name: '새 라인업' }).boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(button(page, '팀 이름 수정')).toBeHidden();
+    await expect(page).toHaveURL(/#\/teams\/1$/);
+
+    await openRename(page);
+    await nameInput(page).fill('FC새이름');
+    await nameInput(page).press('Enter');
+    await expect(page.getByRole('heading', { name: 'FC새이름' })).toBeVisible();
+  });
+
+  test('취소하면 그대로이고, 실패하면 서버가 알려준 이유를 창에 보여준다', async ({ page }) => {
+    const message = '팀 이름은 100자 이하여야 합니다.';
+    await page.route('**/api/teams/1', (route) =>
+      route.request().method() === 'PUT' ? route.fulfill({ status: 400, json: { status: 400, message } }) : route.fallback()
+    );
+    await page.goto('/#/teams/1');
+    await openRename(page);
+    await nameInput(page).fill('FC새이름');
+    await button(page, '저장').click();
+    await expect(page.getByRole('dialog').getByText(message)).toBeVisible();
+
+    await button(page, '취소').click();
+    await expect(page.getByRole('heading', { name: 'FC테스트' })).toBeVisible();
+    await openRename(page);
   });
 });
 

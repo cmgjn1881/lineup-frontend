@@ -118,6 +118,11 @@ export const mockApi = async (page, { identities = IDENTITIES, teamsFail = false
       teams = [team, ...teams];
       return { status: 201, json: team };
     }],
+    // 만들 때는 name, 이름을 바꿀 때는 newName으로 보냅니다.
+    ['PUT', /^\/api\/teams\/(\d+)$/, ([teamId], { newName }) => {
+      teams = teams.map((team) => (team.teamId === teamId ? { ...team, name: newName } : team));
+      return { json: teams.find((team) => team.teamId === teamId) };
+    }],
     ['DELETE', /^\/api\/teams\/(\d+)$/, ([teamId]) => {
       teams = teams.filter((team) => team.teamId !== teamId);
       formations = formations.filter((f) => f.teamId !== teamId);

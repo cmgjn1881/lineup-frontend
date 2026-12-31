@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { SAVED_FORMATION, button, fillQuarter, icons, login, mockApi, openFormation, quarterTab } from './helpers';
+import { SAVED_FORMATION, button, fillQuarter, icons, login, mockApi, openFormation, quarterTab, TEAMS } from './helpers';
 
 // 저장된 전술의 경기 일시는 한국 시각 2026.12.20 (일) 08:00입니다.
 test.use({ timezoneId: 'Asia/Seoul' });
@@ -67,11 +67,12 @@ test.describe('홈', () => {
     expect(new Set(sizes)).toEqual(new Set(['1']));
   });
 
-  test('경기가 있던 팀을 지우면 그 경기를 바로 치우고 다시 불러온다', async ({ page }) => {
+  test('경기가 있던 팀을 지우고 돌아오면 그 경기가 나오지 않는다', async ({ page }) => {
     await page.goto('/#/teams');
     await expect(page.getByText('D-1', { exact: true })).toBeVisible();
-    await button(page, '편집').click();
-    await button(page, '팀 FC테스트 삭제').click();
+    await page.locator('a[href="#/teams/1"]').click();
+    await button(page, 'FC테스트 더보기').click();
+    await button(page, '팀 삭제').click();
     await button(page, '삭제').click();
     await expect(page.getByText('다가오는 경기가 없어요')).toBeVisible();
     await expect(page.getByText('D-1', { exact: true })).toBeHidden();
@@ -110,6 +111,7 @@ test.describe('홈', () => {
   });
 
   test('모든 응답을 받을 때까지 경기 자리를 비워 두고, 다시 불러올 때는 덮지 않는다', async ({ page }) => {
+    await mockApi(page, { teams: TEAMS.slice(0, 1) });
     const loading = page.getByLabel('다가오는 경기 로딩 중');
     const waiting = {};
     await page.route(/\/api\/(teams\?|formation\/page|formation\/upcoming)/, async (route) => {
@@ -126,23 +128,22 @@ test.describe('홈', () => {
     await page.goto('/#/teams');
     await expect(loading).toBeVisible();
     await respond('teams');
-    await expect(page.getByRole('link', { name: /다른팀/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /FC테스트/ })).toBeVisible();
     await expect(loading).toBeVisible();
 
     // 경기가 먼저 와도 팀별 응답을 기다립니다.
     await respond('upcoming');
     await expect(loading).toBeVisible();
     await respond('1');
-    await expect(loading).toBeVisible();
-    await respond('2');
     await expect(page.getByText('D-1', { exact: true })).toBeVisible();
     await expect(loading).toBeHidden();
 
-    await button(page, '편집').click();
-    await button(page, '팀 다른팀 삭제').click();
-    await button(page, '삭제').click();
+    // 팀을 만들면 목록과 경기를 다시 불러옵니다.
+    await button(page, '팀 추가하기').click();
+    await page.getByPlaceholder(/새 팀 이름/).fill('새로운팀');
+    await button(page, '팀 생성').click();
     await respond('teams');
-    await expect(page.getByRole('link', { name: /다른팀/ })).toBeHidden();
+    await expect(page.getByRole('link', { name: /새로운팀/ })).toBeVisible();
     await expect(page.getByText('D-1', { exact: true })).toBeVisible();
     await expect(loading).toBeHidden();
   });

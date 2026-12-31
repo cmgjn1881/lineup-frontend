@@ -1,14 +1,16 @@
 // src/pages/TeamDetailPage.jsx
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import DeleteSelectedButton from '../components/common/DeleteSelectedButton';
 import FloatingBar from '../components/common/FloatingBar';
 import LoadError from '../components/common/LoadError';
+import LoadingOverlay from '../components/common/LoadingOverlay';
+import MoreMenu from '../components/common/MoreMenu';
 import SelectableItem from '../components/common/SelectableItem';
 import { ShimmerLine } from '../components/common/Shimmer';
 import EmptyState from '../components/EmptyState';
@@ -16,6 +18,8 @@ import FormationCardSkeleton from '../components/FormationCardSkeleton';
 import FormationListSkeleton from '../components/FormationListSkeleton';
 import FormationThumbnail from '../components/FormationThumbnail';
 import TeamBadge from '../components/TeamBadge';
+import TeamNameModal from '../components/TeamNameModal';
+import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
 import { useFormationList } from '../hooks/useFormationList';
 import { useSelection } from '../hooks/useSelection';
 import { formatShortDate, isUpcoming } from '../utils/matchInfo';
@@ -114,6 +118,8 @@ const NextPagePlaceholder = ({ onReach }) => {
 
 const TeamDetailPage = ({ team, teamId }) => {
   const api = useApiClient();
+  const navigate = useNavigate();
+  const { setActions } = useHeaderActions();
   const { formations, totalCount, loadId, hasNext, error, setError, reload, loadMore, loadAll } =
     useFormationList(teamId);
   const [playerCount, setPlayerCount] = useState(null); // 불러오지 못하면 undefined
@@ -122,6 +128,59 @@ const TeamDetailPage = ({ team, teamId }) => {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isLoadingAll, setIsLoadingAll] = useState(false); // 모두 선택하려고 나머지를 불러오는 중
+  // 헤더의 점 세 개 메뉴: 팀 이름 수정과 팀 삭제
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [isDeleteTeamOpen, setIsDeleteTeamOpen] = useState(false);
+  const [isDeletingTeam, setIsDeletingTeam] = useState(false);
+  const isMountedRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setActions(
+      <MoreMenu
+        name={team.name}
+        items={[
+          { label: '팀 이름 수정', icon: <Pencil />, onSelect: () => setIsRenaming(true) },
+          { label: '팀 삭제', icon: <Trash2 />, onSelect: () => setIsDeleteTeamOpen(true), isDanger: true },
+        ]}
+        className="text-ink"
+      />
+    );
+    return () => setActions(null);
+  }, [setActions, team.name]);
+
+  const handleRename = async (newName) => {
+    try {
+      const { data } = await api.updateTeam(teamId, newName);
+      toast.success('팀 이름을 수정했습니다.');
+      if (!isMountedRef.current) return ''; // 저장하는 동안 뒤로 갔으면 화면을 옮기지 않습니다.
+      setIsRenaming(false);
+      // 팀 정보는 주소의 state로 전달되므로(useTeam), 새 이름으로 바꿔 둡니다.
+      navigate(`/teams/${teamId}`, { replace: true, state: { team: { ...team, name: data.name } } });
+      return '';
+    } catch (err) {
+      return err.response?.data?.message || '팀 이름을 수정하지 못했습니다.';
+    }
+  };
+
+  const handleDeleteTeam = async () => {
+    setIsDeleteTeamOpen(false);
+    setIsDeletingTeam(true);
+    try {
+      await api.deleteTeam(teamId);
+      toast.success(`팀 '${team.name}'이(가) 성공적으로 삭제되었습니다.`);
+      if (isMountedRef.current) navigate('/teams', { replace: true }); // 뒤로 가도 지운 팀이 열리지 않습니다.
+    } catch (err) {
+      toast.error(err.response?.data?.message || '팀 삭제에 실패했습니다. (권한 없음 확인)');
+      setIsDeletingTeam(false);
+    }
+  };
 
   const fetchPlayerCount = useCallback(() => {
     api
@@ -183,6 +242,7 @@ const TeamDetailPage = ({ team, teamId }) => {
 
   return (
     <div className="px-4.5 pb-24">
+      <LoadingOverlay isActive={isDeletingTeam} mainText="팀 삭제 중..." subText="잠시만 기다려주세요." />
       <div className="pt-1 flex items-center gap-3.5">
         <TeamBadge size="lg" />
         <div className="grow min-w-0">
@@ -274,6 +334,19 @@ const TeamDetailPage = ({ team, teamId }) => {
           </Link>
         )}
       </FloatingBar>
+
+      {isRenaming && (
+        <TeamNameModal currentName={team.name} onClose={() => setIsRenaming(false)} onSubmit={handleRename} />
+      )}
+
+      <ConfirmDialog
+        isOpen={isDeleteTeamOpen}
+        onClose={() => setIsDeleteTeamOpen(false)}
+        onConfirm={handleDeleteTeam}
+        title="팀 삭제"
+        message={`정말로 '${team.name}' 팀을 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`}
+        confirmText="삭제"
+      />
 
       <ConfirmDialog
         isOpen={isConfirmOpen}

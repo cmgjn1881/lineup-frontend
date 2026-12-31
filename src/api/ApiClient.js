@@ -40,6 +40,7 @@ export class ApiClient {
   // 팀 관리 API
   createTeam = (name) => this.client.post('/teams', { name });
   getTeams = () => this.client.get('/teams', { params: { sort: 'createdAt' } });
+  updateTeam = (teamId, newName) => this.client.put(`/teams/${teamId}`, { newName });
   deleteTeam = (teamId) => this.client.delete(`/teams/${teamId}`);
 
   // 선수 관리 API

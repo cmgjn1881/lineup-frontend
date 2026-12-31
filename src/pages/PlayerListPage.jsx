@@ -1,6 +1,7 @@
 // src/pages/PlayerListPage.jsx
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useApiClient } from '../api/ApiClient';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -10,10 +11,10 @@ import LoadingOverlay from '../components/common/LoadingOverlay';
 import SelectableItem from '../components/common/SelectableItem';
 import EmptyState from '../components/EmptyState';
 import { PlayerFilterSkeleton, PlayerRowsSkeleton } from '../components/PlayerListSkeleton';
-import PlayerMenu from '../components/PlayerMenu';
 import PlayerSearch from '../components/PlayerSearch';
 import PlayerSheet from '../components/PlayerSheet';
 import Button from '../components/common/Button';
+import MoreMenu from '../components/common/MoreMenu';
 import PositionTag from '../components/common/PositionTag';
 import Shirt from '../components/Shirt';
 import { useHeaderActions } from '../context/HeaderActionsContext.jsx';
@@ -351,10 +352,12 @@ const PlayerListPage = ({ teamId }) => {
                     <PlayerInfo player={player} />
                   </button>
                   <div className="-mr-3">
-                    <PlayerMenu
-                      playerName={player.name}
-                      onEdit={() => handleEditClick(player)}
-                      onDelete={() => setPlayersToDelete([player])}
+                    <MoreMenu
+                      name={player.name}
+                      items={[
+                        { label: '수정', icon: <Pencil />, onSelect: () => handleEditClick(player) },
+                        { label: '삭제', icon: <Trash2 />, onSelect: () => setPlayersToDelete([player]), isDanger: true },
+                      ]}
                     />
                   </div>
                 </div>
