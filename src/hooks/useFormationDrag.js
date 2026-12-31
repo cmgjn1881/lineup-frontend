@@ -10,6 +10,7 @@ import {
 import { QUARTERS } from '../utils/quarters';
 
 const DRAG_THRESHOLD_PX = 3; // 이 거리보다 많이 움직여야 드래그로 봅니다.
+const DRAG_BOTTOM_LIMIT = 87; // 필드 선수의 유니폼은 이 높이(%) 아래로 내려가지 않습니다. (골키퍼 자리)
 const SWAP_THRESHOLD = 5; // 이 거리(%) 안에 다른 선수가 있으면 자리를 바꿉니다.
 
 // 마우스와 터치 이벤트에서 화면 좌표를 꺼냅니다. (touchend에는 touches가 비어 있습니다.)
@@ -25,7 +26,7 @@ const toPitchPosition = ({ clientX, clientY }, pitchElement) => {
   const halfWidth = (offsetWidth / 2 / rect.width) * 100;
   const halfHeight = (offsetWidth / 2 / rect.height) * 100;
   const topMargin = ((offsetHeight / 2 + 2) / rect.height) * 100;
-  const maxY = SLOT_ZONES_BOUNDS.GK.minY - halfHeight;
+  const maxY = DRAG_BOTTOM_LIMIT - halfHeight;
 
   const x = ((clientX - rect.left) / rect.width) * 100;
   const y = ((clientY - rect.top) / rect.height) * 100;
@@ -40,7 +41,6 @@ const toPitchPosition = ({ clientX, clientY }, pitchElement) => {
 const resolveDrop = (formation, draggedId, start, drop) => {
   const targetPosKey = findZoneKeyByCoordinates(drop.x, drop.y);
   const originalPosKey = findZoneKeyByCoordinates(start.x, start.y);
-  if (!targetPosKey) return {}; // 구역 밖
 
   const otherPlayers = formation.filter((player) => player.id !== draggedId);
 
@@ -51,15 +51,15 @@ const resolveDrop = (formation, draggedId, start, drop) => {
       Math.abs(player.x - drop.x) < SWAP_THRESHOLD &&
       Math.abs(player.y - drop.y) < SWAP_THRESHOLD
   );
-  if (overlappingPlayer && originalPosKey) {
+  if (overlappingPlayer) {
     // 구역의 경계에서는 놓은 곳과 그 선수가 서 있는 구역이 다를 수 있습니다. 그 선수의 위치로 가므로 그 구역을 씁니다.
-    return { targetPosKey: overlappingPlayer.posKey ?? targetPosKey, originalPosKey, swapWith: overlappingPlayer };
+    return { targetPosKey: overlappingPlayer.posKey, originalPosKey, swapWith: overlappingPlayer };
   }
 
   // 구역에 이미 선수가 있으면 자리를 바꾸고, 비어 있으면 그 위치로 옮깁니다.
   const occupyingPlayer = otherPlayers.find((player) => player.posKey === targetPosKey);
   if (!occupyingPlayer) return { targetPosKey };
-  if (occupyingPlayer.posKey === 'GK' || !originalPosKey) return {};
+  if (occupyingPlayer.posKey === 'GK') return {};
   return { targetPosKey, originalPosKey, swapWith: occupyingPlayer };
 };
 
