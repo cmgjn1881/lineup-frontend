@@ -57,14 +57,24 @@ test.describe('홈', () => {
     await expect(page.getByText('D-DAY', { exact: true })).toBeHidden();
   });
 
-  test('라인업 개수는 서버의 전체 개수를 보여주고, 전체 목록은 불러오지 않는다', async ({ page }) => {
+  test('팀마다 선수 수와 라인업의 전체 개수를 보여주고, 라인업 전체 목록은 불러오지 않는다', async ({ page }) => {
     const sizes = [];
     page.on('request', (r) => r.url().includes('/formation/page') && sizes.push(new URL(r.url()).searchParams.get('size')));
     await mockApi(page, { formations: manyFormations(23) });
     await page.goto('/#/teams');
-    await expect(page.getByRole('link', { name: /FC테스트/ })).toContainText('라인업 23 · ');
-    await expect(page.getByRole('link', { name: /다른팀/ })).toContainText('라인업 0 · ');
+    await expect(page.getByRole('link', { name: /FC테스트/ })).toContainText('선수 11명 · 라인업 23개');
+    await expect(page.getByRole('link', { name: /다른팀/ })).toContainText('선수 11명 · 라인업 0개');
+    await expect(page.getByText('2026.01.01')).toBeHidden(); // 생성일은 보여주지 않습니다.
     expect(new Set(sizes)).toEqual(new Set(['1']));
+  });
+
+  test('선수 수를 불러오지 못하면 라인업 개수만 보여준다', async ({ page }) => {
+    await page.route('**/api/teams/1/players', (route) => route.fulfill({ status: 500, json: {} }));
+    await page.goto('/#/teams');
+    await expect(page.getByRole('link', { name: /다른팀/ })).toContainText('선수 11명 · 라인업 0개');
+    const failed = page.getByRole('link', { name: /FC테스트 라인업 1개/ });
+    await expect(failed).toBeVisible();
+    await expect(failed).not.toContainText('선수');
   });
 
   test('경기가 있던 팀을 지우고 돌아오면 그 경기가 나오지 않는다', async ({ page }) => {

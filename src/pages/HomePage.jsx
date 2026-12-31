@@ -17,12 +17,21 @@ import { findLatestFormation } from '../utils/matchInfo';
 
 const MAX_TEAMS = 2; // 서버의 사용자당 팀 개수 제한과 같아야 합니다.
 
+// 팀 이름 아래의 줄. 불러오는 동안에는 자리만 보여주고, 불러오지 못한 개수는 뺍니다.
+const TeamSummary = ({ summary }) => {
+  if (!summary) return <ShimmerLine className="mt-0.5 h-4.25" barClassName="w-[30%] h-2.5" />;
+
+  const { playerCount, count } = summary;
+  const parts = [playerCount !== undefined && `선수 ${playerCount}명`, count !== undefined && `라인업 ${count}개`];
+  return <p className="mt-0.5 min-h-4.25 text-label text-ink-3">{parts.filter(Boolean).join(' · ')}</p>;
+};
+
 const HomePage = () => {
   const api = useApiClient();
   const [teams, setTeams] = useState(null); // 불러오기 전에는 null
   const [upcoming, setUpcoming] = useState(); // 다가오는 경기. 불러오기 전에는 undefined, 없으면 null
   const [isUpcomingFailed, setIsUpcomingFailed] = useState(false);
-  const [summaries, setSummaries] = useState({}); // { [teamId]: { count, latest } }
+  const [summaries, setSummaries] = useState({}); // { [teamId]: { playerCount, count, latest } }
   const [error, setError] = useState('');
   const [isAddOpen, setIsAddOpen] = useState(false);
 
@@ -43,27 +52,37 @@ const HomePage = () => {
     fetchTeams();
   }, [fetchTeams]);
 
-  // 다가오는 경기와, 팀별 라인업 개수·가장 최근 라인업을 불러옵니다.
+  // 다가오는 경기와, 팀별 선수 수·라인업 개수·가장 최근 라인업을 불러옵니다.
   // 카드가 중간에 바뀌지 않도록 모든 응답을 받은 뒤 한 번에 반영합니다.
   useEffect(() => {
     if (!teams?.length) return;
 
     let ignore = false;
     const fetchMatches = async () => {
-      const [match, ...pages] = await Promise.allSettled([
-        api.getUpcomingFormation(),
-        ...teams.map(({ teamId }) => api.getFormationPage(teamId, { size: 1 })),
+      const [[match], pages, players] = await Promise.all([
+        Promise.allSettled([api.getUpcomingFormation()]),
+        Promise.allSettled(teams.map(({ teamId }) => api.getFormationPage(teamId, { size: 1 }))),
+        Promise.allSettled(teams.map(({ teamId }) => api.getTeamPlayers(teamId))),
       ]);
       if (ignore) return;
 
-      [match, ...pages].forEach(({ reason }) => reason && console.error('경기 정보 조회 실패:', reason));
+      [match, ...pages, ...players].forEach(({ reason }) => reason && console.error('홈 정보 조회 실패:', reason));
       if (match.value) setUpcoming(match.value.data || null);
       setIsUpcomingFailed(!match.value);
       setSummaries((prev) =>
         Object.fromEntries(
           teams.map(({ teamId }, index) => {
-            const data = pages[index].value?.data;
-            return [teamId, data ? { count: data.totalCount, latest: data.content[0] } : prev?.[teamId]];
+            const page = pages[index].value?.data;
+            const playerCount = players[index].value?.data.length;
+            // 불러오지 못한 값은 이전 값을 그대로 씁니다.
+            return [
+              teamId,
+              {
+                ...prev[teamId],
+                ...(page && { count: page.totalCount, latest: page.content[0] }),
+                ...(playerCount !== undefined && { playerCount }),
+              },
+            ];
           })
         )
       );
@@ -143,12 +162,9 @@ const HomePage = () => {
                 className="py-3 flex items-center gap-3 transition duration-150 active:opacity-70"
               >
                 <TeamBadge />
-                <div className="min-w-0">
+                <div className="grow min-w-0">
                   <p className="text-body font-semibold text-ink truncate">{team.name}</p>
-                  <p className="mt-0.5 text-label text-ink-3">
-                    {summaries[team.teamId] && `라인업 ${summaries[team.teamId].count} · `}
-                    {team.createdAt.substring(0, 10).replaceAll('-', '.')} 생성
-                  </p>
+                  <TeamSummary summary={summaries[team.teamId]} />
                 </div>
               </Link>
             ))
