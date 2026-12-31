@@ -222,10 +222,77 @@ test.describe('선수 관리', () => {
     const message = '이미 사용중인 등번호입니다.';
     await page.route('**/api/teams/1/players/3', (route) => route.fulfill({ status: 400, json: { status: 400, message } }));
     await button(page, '선수3 수정').click();
-    await numberInput(page).fill('7');
+    await numberInput(page).fill('77'); // 다른 기기에서 방금 77번을 추가한 경우입니다.
     await submit(page, '저장').click();
     await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(message);
-    await expect(numberInput(page)).toHaveValue('7');
+    await expect(numberInput(page)).toHaveValue('77');
+  });
+
+  const cell = (page, name) => page.getByRole('dialog', { name: '등번호 선택' }).getByRole('button', { name, exact: true });
+
+  test('다른 선수가 쓰는 등번호를 입력하면 바로 알려주고 저장을 막는다', async ({ page }) => {
+    const message = page.getByText('선수7 선수가 쓰는 번호예요');
+    await button(page, '선수3 수정').click();
+    await expect(submit(page, '저장')).toBeEnabled(); // 자기 번호는 겹치지 않습니다.
+    const getHeight = () => page.getByRole('dialog').evaluate((sheet) => sheet.offsetHeight);
+    const before = await getHeight();
+    await numberInput(page).fill('7');
+    await expect(message).toBeVisible();
+    await expect(submit(page, '저장')).toBeDisabled();
+    expect(await getHeight()).toBe(before); // 안내가 나와도 시트는 움직이지 않습니다.
+    await numberInput(page).fill('77');
+    await expect(message).toBeHidden();
+    await expect(submit(page, '저장')).toBeEnabled();
+  });
+
+  test('번호판에서 빈 번호를 골라 추가한다', async ({ page }) => {
+    await button(page, '추가').click();
+    await submit(page, 'FW').click();
+    await submit(page, '번호판').click();
+    await expect(cell(page, '7번, 선수7 선수')).toBeDisabled();
+    await expect(cell(page, '7번, 선수7 선수')).toContainText('선수7');
+    await cell(page, '99번').scrollIntoViewIfNeeded();
+    await cell(page, '12번').click();
+
+    await expect(numberInput(page)).toHaveValue('12');
+    await expect(nameInput(page)).toBeFocused();
+    await page.keyboard.type('손흥민');
+    await submit(page, '추가').click(); // 먼저 고른 포지션도 남아 있습니다.
+    await expect(button(page, '손흥민 수정')).toContainText('12');
+  });
+
+  test('수정할 때 번호판은 지금 번호를 고른 상태로 열리고, 뒤로 가면 그대로다', async ({ page }) => {
+    await mockApi(page, {
+      players: [
+        { playerId: 1, name: '김오십', number: 50, position: 'MF' },
+        { playerId: 2, name: '용병', position: 'MF', guest: true },
+      ],
+    });
+    await page.reload();
+    await button(page, '김오십 수정').click();
+    await submit(page, '번호판').click();
+    await expect(cell(page, '50번')).toBeInViewport({ ratio: 1 });
+    await expect(cell(page, '50번')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('dialog').getByRole('button', { name: /선수$/ })).toHaveCount(0); // 용병은 번호가 없습니다.
+    await button(page, '이전 화면으로 돌아가기').click();
+    await expect(numberInput(page)).toHaveValue('50');
+
+    await submit(page, '번호판').click();
+    await cell(page, '51번').click();
+    await expect(numberInput(page)).toHaveValue('51');
+    await expect(nameInput(page)).not.toBeFocused(); // 이름이 있으면 키보드를 올리지 않습니다.
+    await submit(page, '저장').click();
+    await expect(button(page, '김오십 수정')).toContainText('51');
+  });
+
+  test('선수 목록을 불러오지 못했으면 번호판 없이 직접 입력한다', async ({ page }) => {
+    await page.route('**/api/teams/1/players', (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ status: 500, json: {} }) : route.fallback()
+    );
+    await page.reload();
+    await button(page, '추가').click();
+    await expect(numberInput(page)).toBeVisible();
+    await expect(submit(page, '번호판')).toHaveCount(0);
   });
 
   test('등번호가 없는 용병은 이름과 포지션만 수정한다', async ({ page }) => {

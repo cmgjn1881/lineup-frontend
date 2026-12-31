@@ -370,6 +370,7 @@ const PlayerListPage = ({ teamId }) => {
       {isSheetOpen && (
         <PlayerSheet
           player={editingPlayer}
+          players={isCountUnknown ? null : players}
           onClose={handleFormCancel}
           onSubmit={handleFormSubmit}
           isSubmitting={isSubmitting}
