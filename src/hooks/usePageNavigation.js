@@ -18,6 +18,14 @@ export const usePageNavigation = (isDirty, onResetConfirm) => {
     if (!isDirty && blocker.state === 'blocked') blocker.reset();
   }, [isDirty, blocker]);
 
+  // 새로고침하거나 탭을 닫을 때는 브라우저의 확인 창을 띄웁니다. (문구는 바꿀 수 없고, 아이폰에서는 뜨지 않을 수 있습니다.)
+  useEffect(() => {
+    if (!isDirty) return;
+    const askBeforeUnload = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', askBeforeUnload);
+    return () => window.removeEventListener('beforeunload', askBeforeUnload);
+  }, [isDirty]);
+
   // 포메이션 초기화 핸들러
   const handleReset = () => {
     setConfirmDialog({

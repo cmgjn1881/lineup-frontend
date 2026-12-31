@@ -271,6 +271,22 @@ test.describe('저장하는 동안', () => {
 });
 
 test.describe('저장하지 않은 변경사항 경고', () => {
+  test('새로고침은 바꾼 내용이 있을 때만 브라우저가 묻는다', async ({ page }) => {
+    const asked = [];
+    page.on('dialog', (dialog) => {
+      asked.push(dialog.type());
+      return dialog.accept();
+    });
+    await page.reload();
+    await expect(icons(page)).toHaveCount(11);
+    expect(asked).toEqual([]);
+
+    await page.getByPlaceholder('이름 입력').fill('심판');
+    await page.reload();
+    await expect(icons(page)).toHaveCount(11);
+    expect(asked).toEqual(['beforeunload']);
+  });
+
   test('아무것도 바꾸지 않으면 경고하지 않는다', async ({ page }) => {
     await expectLeavesFreely(page);
   });
