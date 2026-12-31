@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Ellipsis } from 'lucide-react';
+import { useCloseRequest } from '../../hooks/useCloseRequest';
 
 const ITEM_HEIGHT = 44;
 const MENU_PADDING = 8;
@@ -11,20 +12,16 @@ const MoreMenu = ({ name, items, className = 'text-ink-3 hover:text-ink' }) => {
   const [isAbove, setIsAbove] = useState(false); // 화면 아래쪽에서는 메뉴를 위로 엽니다.
   const buttonRef = useRef(null);
 
+  useCloseRequest(() => {
+    setIsOpen(false);
+    buttonRef.current.focus();
+  }, isOpen);
+
   useEffect(() => {
     if (!isOpen) return;
     const close = () => setIsOpen(false);
-    const handleKeyDown = (e) => {
-      if (e.key !== 'Escape') return;
-      close();
-      buttonRef.current.focus();
-    };
-    window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('scroll', close, true); // 목록을 스크롤하면 닫습니다.
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('scroll', close, true);
-    };
+    return () => window.removeEventListener('scroll', close, true);
   }, [isOpen]);
 
   const toggle = () => {

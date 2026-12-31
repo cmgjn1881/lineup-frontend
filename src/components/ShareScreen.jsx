@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import Button from './common/Button';
 import { CARD_HEIGHT, CARD_WIDTH, PlayingTableCard, QuarterCard } from './ShareCard';
+import { useCloseRequest } from '../hooks/useCloseRequest';
 import { useImageShare } from '../hooks/useImageShare';
 import { formatCardDate } from '../utils/matchInfo';
 import { QUARTERS } from '../utils/quarters';
@@ -43,6 +44,7 @@ const ShareScreen = ({ team, match, formationsByQuarter, referees, onClose }) =>
   const addedCardRef = useRef(null);
   const cardElements = useRef(new Map());
   const { isWorking, saveImages, shareImages } = useImageShare();
+  useCloseRequest(() => !isWorking && onClose());
 
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([{ contentRect }]) =>

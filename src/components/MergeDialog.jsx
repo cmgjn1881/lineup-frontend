@@ -12,6 +12,7 @@ const MergeDialog = ({ merge }) => {
   return (
     <Modal
       title="팀을 합칠까요?"
+      onClose={() => !isMerging && goToProfile()}
       actions={
         <>
           <Button variant="secondary" onClick={goToProfile} disabled={isMerging}>

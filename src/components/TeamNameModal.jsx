@@ -30,6 +30,7 @@ const TeamNameModal = ({ currentName = '', onClose, onSubmit }) => {
   return (
     <Modal
       title={currentName ? '팀 이름 수정' : '팀 추가'}
+      onClose={onClose}
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>
